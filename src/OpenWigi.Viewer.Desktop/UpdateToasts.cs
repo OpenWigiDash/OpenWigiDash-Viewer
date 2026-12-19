@@ -6,7 +6,7 @@ using OpenWigi.Viewer.Views;
 namespace OpenWigi.Viewer.Desktop;
 
 /// <summary>O aviso de versão nova do Viewer como toast do Windows, com "Atualizar" e "Agora não".</summary>
-internal sealed class ToastNotifier : IUpdateNotifier
+internal sealed class UpdateToasts : IUpdateNotifier
 {
     /// <summary>O AppUserModelID do Viewer: o mesmo do atalho do menu Iniciar (installer/Package.wxs).</summary>
     public const string AppId = "OpenWigiDash.Viewer";
@@ -15,7 +15,7 @@ internal sealed class ToastNotifier : IUpdateNotifier
     private readonly WindowsToasts _toasts;
     private readonly string? _logo;
 
-    public ToastNotifier()
+    public UpdateToasts()
     {
         var icon = LoadLogo();
         _toasts = new WindowsToasts(AppId, "OpenWigiDash Viewer", icon, action => Dispatcher.UIThread.Post(action));
