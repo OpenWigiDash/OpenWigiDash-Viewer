@@ -13,7 +13,7 @@ public sealed class MainWindow : Window
         Title = "OpenWigiDash Viewer";
         Width = 560;
         Height = 620;
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenWigi.Viewer/Assets/openwigidash.ico")));
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenWigi.Viewer/Assets/viewer.ico")));
         var home = new HomeView();
         home.Open += OpenDeck;
         Content = home;

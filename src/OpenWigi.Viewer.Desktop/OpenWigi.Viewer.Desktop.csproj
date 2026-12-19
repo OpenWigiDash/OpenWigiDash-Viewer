@@ -6,7 +6,7 @@
     <AssemblyName>OpenWigiDashViewer</AssemblyName>
     <RootNamespace>OpenWigi.Viewer.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>openwigidash.ico</ApplicationIcon>
+    <ApplicationIcon>viewer.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
