@@ -13,9 +13,11 @@ internal static class Program
             return UpdateInstaller.Apply(args);
 
         UpdateInstaller.CleanUp();
-        if (OperatingSystem.IsWindows())
-            UpdateBar.Installer = UpdateInstaller.Start;
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        UpdateBar.Installer = UpdateInstaller.Start;
+        var app = BuildAvaloniaApp();
+        // O toast precisa do Avalonia já de pé (lê o logo dos assets): monta no primeiro passo do laço.
+        app.AfterSetup(_ => UpdateBar.Notifier = new ToastNotifier());
+        return app.StartWithClassicDesktopLifetime(args);
     }
 
     // Também usado pelo designer do Avalonia.

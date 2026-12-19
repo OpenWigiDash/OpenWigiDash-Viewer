@@ -33,6 +33,12 @@ public sealed class UpdateBar : Border
     /// </summary>
     public static Func<string, bool>? Installer { get; set; }
 
+    /// <summary>Quem avisa fora da janela (o toast do Windows). Opcional: sem ele, só a faixa.</summary>
+    public static IUpdateNotifier? Notifier { get; set; }
+
+    private static string NotifiedFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "OpenWigiDash", "Viewer", "notified-update.txt");
+
     public UpdateBar()
     {
         IsVisible = false;
@@ -76,11 +82,34 @@ public sealed class UpdateBar : Border
             _install.Content = "Atualizar";
             _install.IsEnabled = true;
             IsVisible = true;
+            NotifyOnce(release);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             // Sem rede ou o GitHub fora: tenta de novo amanhã, sem incomodar.
         }
+    }
+
+    // O toast sai uma vez por versão (a faixa continua aparecendo até atualizar).
+    private void NotifyOnce(ViewerRelease release)
+    {
+        if (Notifier is not { } notifier || _current is null)
+            return;
+        try
+        {
+            if (File.Exists(NotifiedFile) && File.ReadAllText(NotifiedFile).Trim() == release.Tag)
+                return;
+            Directory.CreateDirectory(Path.GetDirectoryName(NotifiedFile)!);
+            File.WriteAllText(NotifiedFile, release.Tag);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        notifier.Found(release, _current, () => _ = InstallAsync(), () =>
+        {
+            _dismissed = release.Tag;
+            IsVisible = false;
+        });
     }
 
     private async Task InstallAsync()
@@ -93,7 +122,12 @@ public sealed class UpdateBar : Border
         try
         {
             var folder = Path.Combine(Path.GetTempPath(), "OpenWigiDash", "Viewer", "update", release.Tag);
-            var progress = new Progress<double>(p => _text.Text = $"Baixando o OpenWigiDash Viewer {release.Version}… {p:P0}");
+            var progress = new Progress<double>(p =>
+            {
+                _text.Text = $"Baixando o OpenWigiDash Viewer {release.Version}… {p:P0}";
+                Notifier?.Progress(release, p);
+            });
+            Notifier?.Progress(release, 0);
             _text.Text = $"Baixando o OpenWigiDash Viewer {release.Version}…";
             var msi = await new ViewerUpdates(_http).DownloadInstallerAsync(release, folder, progress);
             _text.Text = "Instalando. O Viewer fecha e abre de novo sozinho.";
@@ -105,6 +139,7 @@ public sealed class UpdateBar : Border
         catch (Exception ex)
         {
             _text.Text = $"Não deu para atualizar: {ex.Message}";
+            Notifier?.Failed(release, ex.Message, () => _ = InstallAsync());
             _install.Content = "Tentar de novo";
             _install.IsEnabled = true;
             _later.IsEnabled = true;
@@ -114,4 +149,16 @@ public sealed class UpdateBar : Border
             _busy = false;
         }
     }
+}
+
+/// <summary>Aviso de versão nova fora da janela (no Windows, o toast). Tudo chamado na thread da UI.</summary>
+public interface IUpdateNotifier
+{
+    /// <summary>Achou <paramref name="release"/>; <paramref name="install"/> e <paramref name="dismiss"/> são os botões.</summary>
+    void Found(ViewerRelease release, ReleaseVersion current, Action install, Action dismiss);
+
+    /// <summary>Andamento do download (0 a 1).</summary>
+    void Progress(ViewerRelease release, double value);
+
+    void Failed(ViewerRelease release, string message, Action retry);
 }

@@ -18,7 +18,7 @@ pela rede e manda o toque de volta. Dá para instalar só o Viewer, sem o Manage
   vai para `%LOCALAPPDATA%\Programs\OpenWigiDash Viewer`, com atalho no menu Iniciar. Os decks salvos ficam em
   `%LOCALAPPDATA%\OpenWigiDash\Viewer` e sobrevivem a atualizar e desinstalar.
 - **Atualização automática:** o Viewer procura versão nova nas releases deste repositório ao abrir e uma vez por dia.
-  Achou, aparece uma faixa no alto da janela com **Atualizar**. Ele baixa o MSI, confere com o `SHA256SUMS.txt` da
+  Achou, aparece uma notificação do Windows (toast, uma vez por versão) e uma faixa no alto da janela, as duas com **Atualizar**. Ele baixa o MSI, confere com o `SHA256SUMS.txt` da
   release, fecha, instala (`msiexec /qb-`, sem UAC) e abre de novo. Quem usa beta (`-beta.N`) recebe betas.
   O registro fica em `%TEMP%\OpenWigiDash\Viewer\update\update.log`.
 - **Publicar uma versão:** Actions > **Release** > Run workflow, com a versão sem o "v" (ex.: `0.2.0`). Sai a release

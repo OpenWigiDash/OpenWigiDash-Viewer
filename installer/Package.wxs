@@ -43,7 +43,11 @@
 
       <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
         <Shortcut Id="ViewerShortcut" Name="OpenWigiDash Viewer" Description="Mostra os decks do OpenWigiDash nesta tela"
-                  Target="[INSTALLFOLDER]OpenWigiDashViewer.exe" WorkingDirectory="INSTALLFOLDER" Icon="ViewerIcon" />
+                  Target="[INSTALLFOLDER]OpenWigiDashViewer.exe" WorkingDirectory="INSTALLFOLDER" Icon="ViewerIcon">
+          <!-- O mesmo AppUserModelID do app (ToastNotifier.AppId): toast com nome e ícone certos, janela agrupada com
+               o atalho fixado. -->
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="OpenWigiDash.Viewer" />
+        </Shortcut>
         <RegistryValue Root="HKCU" Key="Software\OpenWigiDash\Viewer" Name="StartMenuShortcut" Type="integer"
                        Value="1" KeyPath="yes" />
       </Component>
