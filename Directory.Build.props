@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <Company>OpenWigiDash</Company>
+    <Product>OpenWigiDash Viewer</Product>
+  </PropertyGroup>
+</Project>

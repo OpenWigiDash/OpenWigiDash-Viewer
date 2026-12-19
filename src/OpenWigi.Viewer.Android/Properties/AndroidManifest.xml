@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:installLocation="auto">
+	<uses-permission android:name="android.permission.INTERNET" />
+	<!-- O deck vem do PC na rede de casa, em http (sem TLS). -->
+	<application android:label="Wigi Viewer" android:icon="@drawable/Icon" android:usesCleartextTraffic="true" />
+</manifest>

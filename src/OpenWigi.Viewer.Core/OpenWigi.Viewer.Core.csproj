@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O protocolo do deck (WebSocket do OpenWigiDash Manager), sem nada de interface: serve aos três apps e aos testes. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>OpenWigi.Viewer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenWigi.Viewer.Core.Tests" />
+  </ItemGroup>
+</Project>
