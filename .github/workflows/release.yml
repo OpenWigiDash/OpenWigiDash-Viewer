@@ -1,0 +1,89 @@
+name: Release
+
+# Publica uma versão do Viewer: MSI do Windows, APK do Android e SHA256SUMS.txt numa release vX.Y.Z.
+# O Viewer instalado acha a release nova pela API do GitHub e se atualiza (ver ViewerUpdates).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão sem o "v" (ex.: 0.2.0 ou 0.3.0-beta.1)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows (MSI)
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:INPUT_VERSION.Trim() -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Versão inválida: $version" }
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "A tag v$version já existe." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          exit 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/OpenWigi.Viewer.Core.Tests -c Release
+      - run: ./scripts/Build-Installer.ps1 -Version ${{ steps.version.outputs.version }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msi
+          path: out/installer/OpenWigiDashViewer.msi
+
+  android:
+    name: Android (APK)
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install android
+      # versionCode = número desta execução do workflow: só cresce, como o Android exige.
+      - run: >
+          dotnet publish src/OpenWigi.Viewer.Android -c Release -o out/android
+          -p:Version=${{ needs.windows.outputs.version }} -p:ApplicationVersion=${{ github.run_number }}
+      - run: cp out/android/*-Signed.apk OpenWigiDashViewer.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: OpenWigiDashViewer.apk
+
+  release:
+    name: Release no GitHub
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: SHA256SUMS.txt
+        working-directory: dist
+        run: sha256sum OpenWigiDashViewer.msi OpenWigiDashViewer.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Cria a tag e a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          flags=()
+          [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+          gh release create "v$VERSION" dist/OpenWigiDashViewer.msi dist/OpenWigiDashViewer.apk dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenWigiDash Viewer $VERSION" --generate-notes "${flags[@]}"

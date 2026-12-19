@@ -76,7 +76,7 @@ public sealed class DeckClient : IAsyncDisposable
     public event Action? FrameChanged;
 
     /// <summary>Espera entre tentativas: 1, 2, 4, 8 e depois 10 s (como a página do navegador).</summary>
-    public static TimeSpan RetryDelay(int tries) => TimeSpan.FromSeconds(Math.Min(10, 1 << Math.Min(Math.Max(tries - 1, 0), 3)));
+    public static TimeSpan RetryDelay(int tries) => TimeSpan.FromSeconds(Math.Min(10, 1 << Math.Min(Math.Max(tries - 1, 0), 4)));
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
 

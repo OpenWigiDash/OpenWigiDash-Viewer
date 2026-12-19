@@ -1,0 +1,61 @@
+<!--
+  OpenWigiDash Viewer: instalador por usuário. Não pede administrador: vai para %LOCALAPPDATA%\Programs, com
+  atalho no menu Iniciar do usuário. É o que deixa o próprio Viewer se atualizar sozinho sem UAC.
+
+  Upgrade in-place pela UpgradeCode (MajorUpgrade). Os decks salvos ficam em %LOCALAPPDATA%\OpenWigiDash\Viewer,
+  fora da pasta do programa: atualizar ou desinstalar não mexe neles.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <Package Name="OpenWigiDash Viewer"
+           Manufacturer="OpenWigiDash"
+           Version="$(var.Version)"
+           UpgradeCode="5A8F9921-8E11-47D4-8B40-D288F6CABEF8"
+           Scope="perUser"
+           Compressed="yes">
+
+    <!-- AllowSameVersionUpgrades: 1.0.0-beta.1 e 1.0.0 viram o mesmo 1.0.0 no MSI. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Uma versão mais nova do OpenWigiDash Viewer já está instalada." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="ViewerIcon" SourceFile="$(var.BrandingDir)viewer.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ViewerIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/OpenWigiDash/OpenWigiDash-Viewer" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="OpenWigiDash Viewer" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="OpenWigiDash Viewer">
+      <!-- Por usuário, o KeyPath tem de ser uma chave em HKCU (ICE38) e as pastas do perfil saem no
+           uninstall (ICE64). -->
+      <Component Id="ViewerApp" Directory="INSTALLFOLDER">
+        <File Id="ViewerExe" Source="$(var.PublishDir)OpenWigiDashViewer.exe" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\OpenWigiDash\Viewer" Name="InstallDir" Type="string"
+                       Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="ViewerShortcut" Name="OpenWigiDash Viewer" Description="Mostra os decks do OpenWigiDash nesta tela"
+                  Target="[INSTALLFOLDER]OpenWigiDashViewer.exe" WorkingDirectory="INSTALLFOLDER" Icon="ViewerIcon" />
+        <RegistryValue Root="HKCU" Key="Software\OpenWigiDash\Viewer" Name="StartMenuShortcut" Type="integer"
+                       Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- Instalado à mão (com a interface completa), abre o Viewer no fim. Na atualização automática o msiexec
+         roda com /qb- e quem reabre é o próprio Viewer (ver UpdateInstaller). -->
+    <CustomAction Id="LaunchViewer" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]OpenWigiDashViewer.exe&quot;"
+                  Execute="immediate" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchViewer" After="InstallFinalize" Condition="UILevel &gt;= 5 AND NOT REMOVE" />
+    </InstallExecuteSequence>
+
+  </Package>
+
+</Wix>

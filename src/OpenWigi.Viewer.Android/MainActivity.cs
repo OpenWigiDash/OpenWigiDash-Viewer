@@ -36,7 +36,9 @@ public class MainActivity : AvaloniaMainActivity
             return;
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
+#pragma warning disable CA1422 // Obsoleto no 35 (lá a tela já vai de borda a borda), mas é o que vale do 30 ao 34.
             window.SetDecorFitsSystemWindows(false);
+#pragma warning restore CA1422
             if (window.InsetsController is { } insets)
             {
                 insets.Hide(WindowInsets.Type.StatusBars() | WindowInsets.Type.NavigationBars());

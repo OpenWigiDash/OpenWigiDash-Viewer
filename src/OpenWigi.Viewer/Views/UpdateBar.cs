@@ -1,0 +1,117 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace OpenWigi.Viewer.Views;
+
+/// <summary>
+/// Windows: a faixa "versão nova" no alto da janela principal, como a do Manager. Procura ao abrir e uma vez por
+/// dia; "Atualizar" baixa o instalador, confere o SHA-256 e entrega ao <see cref="Installer"/>, que fecha o Viewer,
+/// instala e abre de novo.
+/// </summary>
+public sealed class UpdateBar : Border
+{
+    private static readonly TimeSpan FirstCheck = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+
+    private readonly ReleaseVersion? _current = ReleaseVersion.Of(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(App).Assembly);
+    private readonly HttpClient _http = ViewerUpdates.CreateHttpClient(TimeSpan.FromMinutes(5));
+    private readonly TextBlock _text = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _install = new() { Content = "Atualizar" };
+    private readonly Button _later = new() { Content = "Agora não" };
+    private readonly DispatcherTimer _timer = new() { Interval = FirstCheck };
+    private ViewerRelease? _release;
+    private string? _dismissed;
+    private bool _busy;
+
+    /// <summary>
+    /// Quem instala: recebe o caminho do .msi já conferido e devolve true se o instalador começou (aí o Viewer fecha).
+    /// Só o app do Windows define; sem ele, a faixa nunca aparece.
+    /// </summary>
+    public static Func<string, bool>? Installer { get; set; }
+
+    public UpdateBar()
+    {
+        IsVisible = false;
+        Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x4A, 0x5C));
+        Padding = new Thickness(14, 10);
+        _install.Click += async (_, _) => await InstallAsync();
+        _later.Click += (_, _) =>
+        {
+            _dismissed = _release?.Tag;
+            IsVisible = false;
+        };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
+        Grid.SetColumn(_install, 1);
+        Grid.SetColumn(_later, 2);
+        grid.Children.Add(_text);
+        grid.Children.Add(_install);
+        grid.Children.Add(_later);
+        Child = grid;
+
+        if (Installer is null || _current is null)
+            return; // Build de desenvolvimento (0.0.0) ou fora do Windows: não procura.
+        _timer.Tick += async (_, _) =>
+        {
+            _timer.Interval = Interval;
+            await CheckAsync();
+        };
+        _timer.Start();
+    }
+
+    private async Task CheckAsync()
+    {
+        if (_busy || _current is null)
+            return;
+        try
+        {
+            var release = await new ViewerUpdates(_http).CheckAsync(_current, includePrerelease: _current.IsPrerelease);
+            if (release is null || !release.CanDownload || release.Tag == _dismissed)
+                return;
+            _release = release;
+            _text.Text = $"O OpenWigiDash Viewer {release.Version} está disponível (você tem o {_current}).";
+            _install.Content = "Atualizar";
+            _install.IsEnabled = true;
+            IsVisible = true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            // Sem rede ou o GitHub fora: tenta de novo amanhã, sem incomodar.
+        }
+    }
+
+    private async Task InstallAsync()
+    {
+        if (_release is not { } release || Installer is not { } installer || _busy)
+            return;
+        _busy = true;
+        _install.IsEnabled = false;
+        _later.IsEnabled = false;
+        try
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "OpenWigiDash", "Viewer", "update", release.Tag);
+            var progress = new Progress<double>(p => _text.Text = $"Baixando o OpenWigiDash Viewer {release.Version}… {p:P0}");
+            _text.Text = $"Baixando o OpenWigiDash Viewer {release.Version}…";
+            var msi = await new ViewerUpdates(_http).DownloadInstallerAsync(release, folder, progress);
+            _text.Text = "Instalando. O Viewer fecha e abre de novo sozinho.";
+            if (!installer(msi))
+                throw new InvalidOperationException("Não deu para iniciar o instalador.");
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            _text.Text = $"Não deu para atualizar: {ex.Message}";
+            _install.Content = "Tentar de novo";
+            _install.IsEnabled = true;
+            _later.IsEnabled = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

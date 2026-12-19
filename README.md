@@ -12,13 +12,26 @@ pela rede e manda o toque de volta. Dá para instalar só o Viewer, sem o Manage
 2. No Viewer, cole o link (o mesmo do QR, `http://ip-do-pc:47800/?t=código`) em **Adicionar deck**.
 3. Abra o deck. A grade se ajusta ao tamanho da tela (ou da janela).
 
+## Instalar e atualizar (Windows)
+
+- **Instalador próprio:** `OpenWigiDashViewer.msi`, por usuário. Não pede administrador e não precisa do Manager:
+  vai para `%LOCALAPPDATA%\Programs\OpenWigiDash Viewer`, com atalho no menu Iniciar. Os decks salvos ficam em
+  `%LOCALAPPDATA%\OpenWigiDash\Viewer` e sobrevivem a atualizar e desinstalar.
+- **Atualização automática:** o Viewer procura versão nova nas releases deste repositório ao abrir e uma vez por dia.
+  Achou, aparece uma faixa no alto da janela com **Atualizar**. Ele baixa o MSI, confere com o `SHA256SUMS.txt` da
+  release, fecha, instala (`msiexec /qb-`, sem UAC) e abre de novo. Quem usa beta (`-beta.N`) recebe betas.
+  O registro fica em `%TEMP%\OpenWigiDash\Viewer\update\update.log`.
+- **Publicar uma versão:** Actions > **Release** > Run workflow, com a versão sem o "v" (ex.: `0.2.0`). Sai a release
+  `v0.2.0` com o MSI, o APK e o `SHA256SUMS.txt`. Para gerar o MSI na máquina: `pwsh scripts/Build-Installer.ps1 -Version 0.2.0`.
+
 ## Projetos
 
 | Projeto | O que é |
 | --- | --- |
 | `src/OpenWigi.Viewer.Core` | O protocolo: link de pareamento, WebSocket, RGB565, toque, reconexão. Sem interface. |
 | `src/OpenWigi.Viewer` | A interface em Avalonia, igual nos três apps. |
-| `src/OpenWigi.Viewer.Desktop` | O app do Windows. |
+| `src/OpenWigi.Viewer.Desktop` | O app do Windows (e o modo `--apply-update` que instala a atualização). |
+| `installer` | O MSI por usuário (WiX 6). |
 | `src/OpenWigi.Viewer.Android` | O app do Android (tela cheia, tela acesa). |
 | `src/OpenWigi.Viewer.iOS` | O app do iPhone/iPad. |
 | `tests/OpenWigi.Viewer.Core.Tests` | Testes do protocolo contra um servidor de mentira. |
@@ -35,5 +48,5 @@ O mesmo da página do navegador do Manager (`NetworkDevices`): `ws://pc:47800/ws
 
 ## Build
 
-Precisa do .NET 10. O CI compila os três: Windows (com os testes), Android (APK assinado com a chave de depuração,
+Precisa do .NET 10. O CI compila os três: Windows (testes e o MSI de teste, versão `0.0.N`), Android (APK assinado com a chave de depuração,
 para instalar à mão) e iOS (simulador, sem assinatura; no Mac do runner).

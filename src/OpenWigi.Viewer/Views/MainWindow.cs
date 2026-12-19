@@ -16,7 +16,9 @@ public sealed class MainWindow : Window
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenWigi.Viewer/Assets/viewer.ico")));
         var home = new HomeView();
         home.Open += OpenDeck;
-        Content = home;
+        var update = new UpdateBar();
+        DockPanel.SetDock(update, Dock.Top);
+        Content = new DockPanel { Children = { update, home } };
     }
 
     private void OpenDeck(SavedDeck deck)

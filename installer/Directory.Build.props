@@ -1,0 +1,10 @@
+<Project>
+  <!-- Corta a herança do Directory.Build.props da raiz: Nullable e TreatWarningsAsErrors são de projeto .NET.
+       O ICE91 (arquivo no perfil do usuário) é aviso esperado num MSI por usuário. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <!-- O release.yml publica o app aqui (um .exe só) antes do WiX. -->
+    <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\out\windows\</PublishDir>
+    <BrandingDir>$(MSBuildThisFileDirectory)..\assets\branding\</BrandingDir>
+  </PropertyGroup>
+</Project>
