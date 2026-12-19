@@ -48,7 +48,8 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      # O workload de iOS do .NET 10 pede o Xcode 27, que só o macos-26 tem (o macos-latest para no 26.6).
+      # O workload de iOS do .NET 10 pede o Xcode 27, que os runners ainda não têm (param no 26.6): usa o mais novo
+      # e pula a checagem de versão no build do simulador.
       - name: Xcode mais novo do runner
         run: |
           ls -d /Applications/Xcode_*.app
@@ -59,4 +60,4 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet workload install ios
-      - run: dotnet build src/OpenWigi.Viewer.iOS -c Debug -r iossimulator-arm64
+      - run: dotnet build src/OpenWigi.Viewer.iOS -c Debug -r iossimulator-arm64 -p:ValidateXcodeVersion=false
