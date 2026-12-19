@@ -45,10 +45,10 @@ jobs:
 
   ios:
     name: iOS (simulador, sem assinatura)
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      # O workload de iOS do .NET 10 pede o Xcode mais novo; o padrão do runner costuma ficar uma versão atrás.
+      # O workload de iOS do .NET 10 pede o Xcode 27, que só o macos-26 tem (o macos-latest para no 26.6).
       - name: Xcode mais novo do runner
         run: |
           ls -d /Applications/Xcode_*.app
