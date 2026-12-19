@@ -32,7 +32,8 @@
     <Feature Id="Main" Title="OpenWigiDash Viewer">
       <!-- Por usuário, o KeyPath tem de ser uma chave em HKCU (ICE38) e as pastas do perfil saem no
            uninstall (ICE64). -->
-      <Component Id="ViewerApp" Directory="INSTALLFOLDER">
+      <!-- Guid fixo: arquivo + chave de registro no mesmo componente não aceitam Guid automático. -->
+      <Component Id="ViewerApp" Directory="INSTALLFOLDER" Guid="AFBC3FBA-2D5C-4C12-9741-F7D31A8ADD02">
         <File Id="ViewerExe" Source="$(var.PublishDir)OpenWigiDashViewer.exe" KeyPath="no" />
         <RegistryValue Root="HKCU" Key="Software\OpenWigiDash\Viewer" Name="InstallDir" Type="string"
                        Value="[INSTALLFOLDER]" KeyPath="yes" />
