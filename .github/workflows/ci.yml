@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (testes + app)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/OpenWigi.Viewer.Core.Tests -c Release
+      - run: dotnet publish src/OpenWigi.Viewer.Desktop -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenWigiDashViewer-windows
+          path: out/windows
+
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install android
+      # Assinado com a chave de depuração: serve para instalar no celular à mão (fora da loja).
+      - run: dotnet publish src/OpenWigi.Viewer.Android -c Release -o out/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenWigiDashViewer-android
+          path: out/android/*-Signed.apk
+
+  ios:
+    name: iOS (simulador, sem assinatura)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install ios
+      - run: dotnet build src/OpenWigi.Viewer.iOS -c Debug -r iossimulator-arm64
