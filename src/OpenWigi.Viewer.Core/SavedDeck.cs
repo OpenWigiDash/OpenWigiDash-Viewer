@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OpenWigi.Viewer;
 
@@ -8,7 +9,6 @@ public sealed record SavedDeck(Guid Id, string Name, string Link, string? Pc = n
 /// <summary>A lista de decks salvos, num JSON na pasta de dados do app.</summary>
 public sealed class DeckStore(string path)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly Lock _gate = new();
 
     public string Path { get; } = path;
@@ -21,7 +21,7 @@ public sealed class DeckStore(string path)
         {
             try
             {
-                return File.Exists(Path) ? JsonSerializer.Deserialize<List<SavedDeck>>(File.ReadAllText(Path), Json) ?? [] : [];
+                return File.Exists(Path) ? JsonSerializer.Deserialize(File.ReadAllText(Path), DeckJson.Default.ListSavedDeck) ?? [] : [];
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
@@ -56,7 +56,13 @@ public sealed class DeckStore(string path)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
         var temp = Path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(decks, Json));
+        File.WriteAllText(temp, JsonSerializer.Serialize(decks, DeckJson.Default.ListSavedDeck));
         File.Move(temp, Path, overwrite: true);
     }
 }
+
+// JSON gerado na compilação: o iOS e o Android cortam o código não usado (trimming), e a reflexão do
+// JsonSerializer quebraria lá.
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
+[JsonSerializable(typeof(List<SavedDeck>))]
+internal sealed partial class DeckJson : JsonSerializerContext;
