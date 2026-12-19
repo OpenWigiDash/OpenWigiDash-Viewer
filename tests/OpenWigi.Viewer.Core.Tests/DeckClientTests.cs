@@ -127,7 +127,7 @@ public sealed class DeckClientTests
 
         public async Task<WebSocket> AcceptAsync()
         {
-            var client = await _listener.AcceptTcpClientAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            var client = await _listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(10));
             _open.Add(client);
             Accepted++;
             var stream = client.GetStream();

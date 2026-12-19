@@ -13,8 +13,8 @@ namespace OpenWigi.Viewer.Views;
 public sealed class HomeView : UserControl
 {
     private readonly StackPanel _list = new() { Spacing = 8 };
-    private readonly TextBox _link = new() { Watermark = "http://192.168.0.10:47800/?t=…" };
-    private readonly TextBox _name = new() { Watermark = "Nome (opcional, ex.: Deck do escritório)" };
+    private readonly TextBox _link = new() { PlaceholderText = "http://192.168.0.10:47800/?t=…" };
+    private readonly TextBox _name = new() { PlaceholderText = "Nome (opcional, ex.: Deck do escritório)" };
     private readonly Button _add = new() { Content = "Adicionar deck" };
     private readonly TextBlock _error = new() { Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
