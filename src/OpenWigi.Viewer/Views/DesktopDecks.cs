@@ -1,13 +1,14 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 
 namespace OpenWigi.Viewer.Views;
 
 /// <summary>
-/// Windows: as janelas de deck abertas e a lista (a <see cref="MainWindow"/>). O Viewer pode ficar só com os decks na
-/// tela, com a lista escondida (abrindo com o Windows, ou depois de fechar a lista): ele só sai pelo "Sair do Viewer"
-/// ou quando não sobra janela nenhuma.
+/// Windows: as janelas de deck abertas, a janela principal (<see cref="MainWindow"/>) e o ícone na bandeja. Fechar a
+/// janela principal só a esconde: o Viewer fica na bandeja (com ou sem decks na tela) e só sai pelo "Sair do Viewer".
 /// </summary>
 public static class DesktopDecks
 {
@@ -19,6 +20,31 @@ public static class DesktopDecks
     public static IStartupSetting? Startup { get; set; }
 
     public static bool AnyOpen => Open.Count > 0;
+
+    /// <summary>Abriu, fechou ou o deck ficou esperando o monitor: a lista atualiza o estado dos cards.</summary>
+    public static event Action? Changed;
+
+    /// <summary>Como o deck está agora neste PC.</summary>
+    public static DeckStatus StatusOf(Guid id) =>
+        !Open.TryGetValue(id, out var window) ? DeckStatus.Closed
+        : window.WaitingMonitor ? DeckStatus.WaitingMonitor
+        : DeckStatus.OnScreen;
+
+    /// <summary>"Mover e ajustar" do card.</summary>
+    public static void Edit(Guid id)
+    {
+        if (Open.TryGetValue(id, out var window))
+            window.StartEditing();
+    }
+
+    /// <summary>"Fechar" do card: igual ao X da janela (o deck não volta sozinho na próxima vez).</summary>
+    public static void CloseDeck(Guid id)
+    {
+        if (Open.TryGetValue(id, out var window))
+            window.Close();
+    }
+
+    private static void RaiseChanged() => Dispatcher.UIThread.Post(() => Changed?.Invoke());
 
     /// <summary>
     /// Começo do app: abre os decks que estavam abertos e, se não veio <c>--background</c> (ou não abriu deck nenhum),
@@ -32,9 +58,11 @@ public static class DesktopDecks
         DeckWindow.Quit = Quit;
         App.Decks.Changed += () => Dispatcher.UIThread.Post(CloseRemoved);
         _home = new MainWindow();
+        CreateTray();
         foreach (var deck in App.Decks.Load().Where(d => d.Window is { Open: true }))
             OpenDeck(deck);
-        var background = args.Contains(BackgroundArgument, StringComparer.OrdinalIgnoreCase) && AnyOpen;
+        // Abrindo com o Windows: só os decks e o ícone da bandeja.
+        var background = args.Contains(BackgroundArgument, StringComparer.OrdinalIgnoreCase);
         if (!background)
             ShowHome();
         if (AddArgument(args) is not null)
@@ -107,17 +135,21 @@ public static class DesktopDecks
         var updated = App.Decks.Update(deck.Id, d => d with { Window = (d.Window ?? new DeckWindowState()) with { Open = true } }) ?? deck;
         var window = new DeckWindow(updated, link, editing);
         window.ClosedByUser += OnClosedByUser;
-        window.Closed += (_, _) => Open.Remove(deck.Id);
+        window.Closed += (_, _) =>
+        {
+            Open.Remove(deck.Id);
+            RaiseChanged();
+        };
+        window.StateChanged += RaiseChanged;
         Open[deck.Id] = window;
         window.Show();
+        RaiseChanged();
     }
 
     private static void OnClosedByUser(DeckWindow window)
     {
         Open.Remove(window.DeckId);
-        // Sem lista na tela e sem decks: não sobra nada para fechar o Viewer depois.
-        if (Open.Count == 0 && _home is { IsVisible: false })
-            Quit();
+        RaiseChanged();
     }
 
     // Deck removido da lista: a janela dele fecha.
@@ -143,25 +175,96 @@ public static class DesktopDecks
         _home.Activate();
     }
 
-    /// <summary>A lista fechou: com decks na tela, ela só se esconde; sem nenhum, o Viewer sai.</summary>
+    /// <summary>A janela principal fechou: ela só se esconde, e o Viewer continua na bandeja.</summary>
     internal static bool HomeClosing()
     {
-        if (!AnyOpen)
+        if (_tray is null)
         {
-            Quit();
-            return false;
+            // Sem bandeja (não deveria acontecer no Windows): com decks na tela esconde, sem nenhum sai.
+            if (!AnyOpen)
+            {
+                Quit();
+                return false;
+            }
         }
         _home?.Hide();
         return true;
     }
 
+    private static TrayIcon? _tray;
+
+    // O ícone da bandeja: clique abre a janela; o menu abre e fecha cada deck e tem o "Sair".
+    private static void CreateTray()
+    {
+        if (Application.Current is not { } app)
+            return;
+        _tray = new TrayIcon
+        {
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenWigi.Viewer/Assets/viewer.ico"))),
+            ToolTipText = "OpenWigiDash Viewer",
+            Menu = new NativeMenu(),
+        };
+        _tray.Clicked += (_, _) => ShowHome();
+        TrayIcon.SetIcons(app, [_tray]);
+        UpdateTrayMenu();
+        Changed += UpdateTrayMenu;
+        App.Decks.Changed += () => Dispatcher.UIThread.Post(UpdateTrayMenu);
+    }
+
+    private static void UpdateTrayMenu()
+    {
+        if (_tray?.Menu is not { } menu)
+            return;
+        menu.Items.Clear();
+        var open = new NativeMenuItem("Abrir o Viewer");
+        open.Click += (_, _) => ShowHome();
+        menu.Items.Add(open);
+        var decks = App.Decks.Load();
+        if (decks.Count > 0)
+        {
+            menu.Items.Add(new NativeMenuItemSeparator());
+            foreach (var deck in decks)
+            {
+                var status = StatusOf(deck.Id);
+                var item = new NativeMenuItem(status == DeckStatus.WaitingMonitor ? $"{deck.Name} (esperando o monitor)" : deck.Name)
+                {
+                    ToggleType = MenuItemToggleType.CheckBox,
+                    IsChecked = status != DeckStatus.Closed,
+                };
+                var id = deck.Id;
+                item.Click += (_, _) =>
+                {
+                    if (StatusOf(id) != DeckStatus.Closed)
+                        CloseDeck(id);
+                    else if (App.Decks.Load().FirstOrDefault(d => d.Id == id) is { } current)
+                        OpenDeck(current);
+                };
+                menu.Items.Add(item);
+            }
+        }
+        menu.Items.Add(new NativeMenuItemSeparator());
+        var quit = new NativeMenuItem("Sair do Viewer");
+        quit.Click += (_, _) => Quit();
+        menu.Items.Add(quit);
+    }
+
     public static void Quit()
     {
+        if (_tray is not null)
+            _tray.IsVisible = false;
         foreach (var window in Open.Values.ToList())
             window.CloseFromApp();
         Open.Clear();
         _desktop?.Shutdown();
     }
+}
+
+/// <summary>O estado de um deck salvo neste PC, para o card da lista.</summary>
+public enum DeckStatus
+{
+    Closed,
+    OnScreen,
+    WaitingMonitor,
 }
 
 /// <summary>"Abrir com o Windows" (a entrada em Run do registro do usuário).</summary>

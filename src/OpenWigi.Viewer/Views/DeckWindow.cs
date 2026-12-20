@@ -126,6 +126,20 @@ public sealed class DeckWindow : Window
 
     public Guid DeckId => _id;
 
+    /// <summary>O monitor guardado não está ligado: a janela está escondida esperando por ele.</summary>
+    public bool WaitingMonitor => _waitingMonitor;
+
+    /// <summary>Mudou algo que a lista mostra (escondida esperando o monitor, ou de volta à tela).</summary>
+    public event Action? StateChanged;
+
+    private void SetWaiting(bool waiting)
+    {
+        if (_waitingMonitor == waiting)
+            return;
+        _waitingMonitor = waiting;
+        StateChanged?.Invoke();
+    }
+
     /// <summary>A pessoa fechou esta janela (o X da borda ou "Fechar" no menu), não o Viewer que está saindo.</summary>
     public event Action<DeckWindow>? ClosedByUser;
 
@@ -301,7 +315,7 @@ public sealed class DeckWindow : Window
             // Primeira vez: no canto do monitor principal, já no modo de mover, para levar até onde quiser.
             if (Screens?.Primary is { } primary && Position == default)
                 Position = new PixelPoint(primary.WorkingArea.X + 48, primary.WorkingArea.Y + 48);
-            _waitingMonitor = false;
+            SetWaiting(false);
             return;
         }
         var screens = Screens?.All ?? [];
@@ -309,12 +323,12 @@ public sealed class DeckWindow : Window
         if (index < 0)
         {
             // O monitor não está ligado: some até ele voltar, em vez de cair no meio de outro monitor.
-            _waitingMonitor = true;
+            SetWaiting(true);
             if (IsVisible)
                 Hide();
             return;
         }
-        _waitingMonitor = false;
+        SetWaiting(false);
         var screen = screens[index];
         var w = Math.Clamp(placement.Width, 64, screen.Bounds.Width);
         var h = Math.Clamp(placement.Height, 40, screen.Bounds.Height);

@@ -12,6 +12,15 @@ pela rede e manda o toque de volta. Dá para instalar só o Viewer, sem o Manage
 2. No Viewer, cole o link (o mesmo do QR, `http://ip-do-pc:47800/?t=código`) em **Adicionar deck**.
 3. Abra o deck. A grade se ajusta ao tamanho da tela (ou da janela).
 
+## Janela principal
+
+- **Windows:** menu à esquerda com **Decks** (cards com o estado de cada deck: na tela, fechado ou esperando o monitor,
+  e "Mover e ajustar" / "Fechar"), **Ajustes** (versão, **Verificar agora**, beta, abrir com o Windows, pasta dos dados)
+  e **Sobre**. Fechar a janela só a esconde: o Viewer fica no **ícone da bandeja**, cujo menu abre e fecha cada deck e
+  tem "Sair do Viewer".
+- **Celular:** as mesmas páginas, com abas embaixo. O deck abre em tela cheia; no celular a atualização é pelo APK da
+  página de versões.
+
 ## Janela do deck (Windows)
 
 Como o Dispositivo virtual do Manager: cada deck numa janela **sem borda, presa a um ponto de um monitor** (um de 5"

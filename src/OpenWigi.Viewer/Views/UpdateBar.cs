@@ -81,27 +81,60 @@ public sealed class UpdateBar : Border
         });
     }
 
-    private async Task CheckAsync()
+    private async Task CheckAsync() => await CheckCoreAsync(manual: false);
+
+    /// <summary>A versão instalada (null num build de desenvolvimento).</summary>
+    public ReleaseVersion? Current => _current;
+
+    /// <summary>Quando foi a última procura que deu resposta (achou ou não), para "verificado às 23:10".</summary>
+    public DateTime? LastChecked { get; private set; }
+
+    /// <summary>
+    /// "Verificar agora" de Ajustes: procura já, mesmo uma versão que a pessoa dispensou na faixa. Achando, a faixa
+    /// aparece com "Atualizar".
+    /// </summary>
+    public Task<UpdateCheck> CheckNowAsync() => CheckCoreAsync(manual: true);
+
+    private async Task<UpdateCheck> CheckCoreAsync(bool manual)
     {
-        if (_busy || _current is null)
-            return;
+        if (_current is null)
+            return new UpdateCheck(UpdateCheckOutcome.Unavailable, null, null);
+        if (_busy)
+            return new UpdateCheck(UpdateCheckOutcome.Found, _release, null);
         try
         {
             var release = await new ViewerUpdates(_http).CheckAsync(_current, includePrerelease: App.Settings.Load(_current).BetaUpdates);
-            if (release is null || !release.CanDownload || release.Tag == _dismissed)
-                return;
+            LastChecked = DateTime.Now;
+            if (release is null || !release.CanDownload)
+            {
+                if (manual && !_busy)
+                {
+                    _release = null;
+                    IsVisible = false;
+                }
+                return new UpdateCheck(UpdateCheckOutcome.UpToDate, null, null);
+            }
+            if (manual)
+                _dismissed = null;
+            else if (release.Tag == _dismissed)
+                return new UpdateCheck(UpdateCheckOutcome.Found, release, null);
             _release = release;
             _text.Text = $"O OpenWigiDash Viewer {release.Version} está disponível (você tem o {_current}).";
             _install.Content = "Atualizar";
             _install.IsEnabled = true;
             IsVisible = true;
             NotifyOnce(release);
+            return new UpdateCheck(UpdateCheckOutcome.Found, release, null);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            // Sem rede ou o GitHub fora: tenta de novo amanhã, sem incomodar.
+            // Sozinho: sem rede ou o GitHub fora, tenta de novo amanhã, sem incomodar. No botão, diz o que houve.
+            return new UpdateCheck(UpdateCheckOutcome.Failed, null, ex is TaskCanceledException ? "o GitHub não respondeu a tempo" : ex.Message);
         }
     }
+
+    /// <summary>Abre o download e a instalação da versão achada (o "Atualizar" da faixa).</summary>
+    public Task InstallFoundAsync() => InstallAsync();
 
     // O toast sai uma vez por versão (a faixa continua aparecendo até atualizar).
     private void NotifyOnce(ViewerRelease release)
@@ -163,6 +196,18 @@ public sealed class UpdateBar : Border
         }
     }
 }
+
+public enum UpdateCheckOutcome
+{
+    UpToDate,
+    Found,
+    Failed,
+    /// <summary>Build de desenvolvimento ou fora do Windows: não há como atualizar daqui.</summary>
+    Unavailable,
+}
+
+/// <summary>O resultado de "Verificar agora".</summary>
+public sealed record UpdateCheck(UpdateCheckOutcome Outcome, ViewerRelease? Release, string? Error);
 
 /// <summary>Aviso de versão nova fora da janela (no Windows, o toast). Tudo chamado na thread da UI.</summary>
 public interface IUpdateNotifier
