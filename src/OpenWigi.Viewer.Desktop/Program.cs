@@ -24,6 +24,7 @@ internal static class Program
         {
         }
         DesktopDecks.Startup = startup;
+        DesktopDecks.TaskbarIsLight = TaskbarTheme.IsLight;
 
         UpdateInstaller.CleanUp();
         UpdateBar.Installer = UpdateInstaller.Start;

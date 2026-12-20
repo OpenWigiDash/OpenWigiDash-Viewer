@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -40,6 +41,8 @@ public sealed class DeckWindow : Window
     private bool _placing;
     private bool _waitingMonitor;
     private bool _ctrlMode;
+    private readonly Grid _handles;
+    private const double EdgeSize = 10;
     private bool _closingByApp;
     private bool _started;
 
@@ -64,7 +67,7 @@ public sealed class DeckWindow : Window
             BorderThickness = new Thickness(2),
             Background = Brushes.Transparent,
             IsVisible = false,
-            Child = Overlay("Arraste para mover. Puxe as bordas para mudar o tamanho.", done: true),
+            Child = Overlay("Arraste para mover. Puxe os cantos ou as bordas para mudar o tamanho.", done: true),
         };
         var accent = Color.FromRgb(0x5B, 0x8D, 0xEF);
         _ctrlFrame = new Border
@@ -74,9 +77,21 @@ public sealed class DeckWindow : Window
             Background = new SolidColorBrush(Color.FromArgb(0x30, accent.R, accent.G, accent.B)),
             IsHitTestVisible = false,
             IsVisible = false,
-            Child = Overlay("Arraste para mover · roda do mouse: tamanho", done: false),
+            Child = Overlay("Arraste para mover · cantos e bordas: tamanho · roda do mouse: tamanho", done: false),
         };
-        var root = new Grid { Children = { _view, _editFrame, _ctrlFrame } };
+        // As alças nos cantos: mostram onde puxar para mudar o tamanho (no modo de mover ou com o Ctrl).
+        _handles = new Grid { IsHitTestVisible = false, IsVisible = false };
+        foreach (var (h, v) in new[] { (HorizontalAlignment.Left, VerticalAlignment.Top), (HorizontalAlignment.Right, VerticalAlignment.Top),
+                     (HorizontalAlignment.Left, VerticalAlignment.Bottom), (HorizontalAlignment.Right, VerticalAlignment.Bottom) })
+            _handles.Children.Add(new Border
+            {
+                Width = 12,
+                Height = 12,
+                Background = new SolidColorBrush(accent),
+                HorizontalAlignment = h,
+                VerticalAlignment = v,
+            });
+        var root = new Grid { Children = { _view, _editFrame, _ctrlFrame, _handles } };
         InputElement.SetIsHoldingEnabled(root, false);
         root.ContextMenu = BuildMenu(deck.Name, out _layers);
         Content = root;
@@ -84,8 +99,9 @@ public sealed class DeckWindow : Window
         // Antes do DeckView: no modo de mover (ou com o Ctrl), o clique arrasta a janela e não vira toque.
         root.AddHandler(PointerPressedEvent, OnPressTunnel, RoutingStrategies.Tunnel);
         root.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
-        root.PointerEntered += (_, _) => { _ctrlWatch.Start(); UpdateCtrlMode(); };
-        root.PointerExited += (_, _) => UpdateCtrlMode();
+        root.AddHandler(PointerMovedEvent, (_, e) => UpdateCursor(e.GetPosition(this)), RoutingStrategies.Tunnel);
+        // O Ctrl é lido do Windows e o mouse também (a janela não pega foco, então o Avalonia só fica sabendo do
+        // mouse em cima dela depois de um clique): a moldura do Ctrl aparece assim que a tecla desce com o mouse aqui.
         _ctrlWatch.Tick += (_, _) => UpdateCtrlMode();
 
         // Mexeu (arrastando, pela borda ou pela roda): grava quando para.
@@ -106,6 +122,7 @@ public sealed class DeckWindow : Window
 
         Opened += async (_, _) =>
         {
+            _ctrlWatch.Start();
             Apply();
             if (!_started)
             {
@@ -215,6 +232,9 @@ public sealed class DeckWindow : Window
                 StartEditing();
         };
         menu.Items.Add(_move);
+        var fill = new MenuItem { Header = "Ajustar ao tamanho da tela" };
+        fill.Click += (_, _) => FillScreen();
+        menu.Items.Add(fill);
         _frame.Click += (_, _) => Change(s => s with { Framed = !s.Framed });
         menu.Items.Add(_frame);
         _rounded.Click += (_, _) => Change(s => s with { Rounded = !s.Rounded });
@@ -243,7 +263,7 @@ public sealed class DeckWindow : Window
         quit.Click += (_, _) => Quit?.Invoke();
         menu.Items.Add(quit);
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Header = "Ctrl + arrastar: mover · Ctrl + roda do mouse: tamanho", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = "Ctrl + arrastar: mover · Ctrl + cantos ou roda do mouse: tamanho", IsEnabled = false });
         menu.Opening += (_, _) =>
         {
             _move.Header = _editing ? "Concluir mover e ajustar" : "Mover e ajustar";
@@ -282,14 +302,17 @@ public sealed class DeckWindow : Window
         _placing = true;
         try
         {
-            var framed = _state.Framed || _editing;
+            // O modo de mover não põe a moldura do Windows: o tamanho muda pelos cantos e bordas da própria janela.
+            var framed = _state.Framed;
             WindowDecorations = framed ? WindowDecorations.Full : WindowDecorations.None;
-            CanResize = framed;
+            // Redimensionável só com a moldura, no modo de mover ou com o Ctrl: no uso normal, um toque perto da borda é toque.
+            CanResize = framed || _editing || _ctrlMode;
             Topmost = _state.Layer == DeckLayer.Topmost;
             Win32Properties.SetWindowCornerPreference(this, _state.Rounded
                 ? Win32Properties.WindowCornerPreference.Round
                 : Win32Properties.WindowCornerPreference.DoNotRound);
             _editFrame.IsVisible = _editing;
+            _handles.IsVisible = _editing || _ctrlMode;
             Cursor = _editing ? new Cursor(StandardCursorType.SizeAll) : Cursor.Default;
             Place();
             if (_state.Layer == DeckLayer.Bottom)
@@ -390,30 +413,106 @@ public sealed class DeckWindow : Window
     }
 
     // A janela não pega o foco, então o Ctrl é lido do Windows, não do teclado do Avalonia.
+    private static bool LeftButtonDown() => OperatingSystem.IsWindows() && (GetAsyncKeyState(0x01) & 0x8000) != 0;
+
     private static bool CtrlDown() => OperatingSystem.IsWindows() && (GetAsyncKeyState(VkControl) & 0x8000) != 0;
 
     // Liga e desliga a borda acesa do Ctrl. O Ctrl é lido a cada 60 ms enquanto o mouse está em cima; fora, o relógio para.
     private void UpdateCtrlMode()
     {
-        var hovering = IsPointerOver;
-        var on = !_editing && hovering && CtrlDown();
-        if (!hovering)
-            _ctrlWatch.Stop();
+        var on = !_editing && IsVisible && CtrlDown() && CursorInside();
+        // Arrastando (mover ou tamanho): fica no modo até soltar o botão, mesmo que o Ctrl ou o mouse saiam antes.
+        if (!on && _ctrlMode && LeftButtonDown())
+            return;
         if (on == _ctrlMode)
             return;
         _ctrlMode = on;
         _ctrlFrame.IsVisible = on;
+        _handles.IsVisible = on || _editing;
+        CanResize = _state.Framed || _editing || on;
         Cursor = on || _editing ? new Cursor(StandardCursorType.SizeAll) : Cursor.Default;
+    }
+
+    // O mouse está em cima da janela? Pelo Windows, sem depender do Avalonia (ver o _ctrlWatch).
+    private bool CursorInside()
+    {
+        if (!OperatingSystem.IsWindows() || !GetCursorPos(out var p))
+            return IsPointerOver;
+        var x = Position.X;
+        var y = Position.Y;
+        var w = (int)Math.Round(Bounds.Width * RenderScaling);
+        var h = (int)Math.Round(Bounds.Height * RenderScaling);
+        return p.X >= x && p.Y >= y && p.X < x + w && p.Y < y + h;
+    }
+
+    // Perto de um canto ou borda (no modo de mover ou com o Ctrl): puxa o tamanho em vez de mover.
+    private WindowEdge? EdgeAt(Point point)
+    {
+        var w = Bounds.Width;
+        var h = Bounds.Height;
+        var left = point.X < EdgeSize;
+        var right = point.X > w - EdgeSize;
+        var top = point.Y < EdgeSize;
+        var bottom = point.Y > h - EdgeSize;
+        return (left, right, top, bottom) switch
+        {
+            (true, _, true, _) => WindowEdge.NorthWest,
+            (_, true, true, _) => WindowEdge.NorthEast,
+            (true, _, _, true) => WindowEdge.SouthWest,
+            (_, true, _, true) => WindowEdge.SouthEast,
+            (true, _, _, _) => WindowEdge.West,
+            (_, true, _, _) => WindowEdge.East,
+            (_, _, true, _) => WindowEdge.North,
+            (_, _, _, true) => WindowEdge.South,
+            _ => null,
+        };
+    }
+
+    private void UpdateCursor(Point point)
+    {
+        if (!_editing && !_ctrlMode)
+            return;
+        Cursor = new Cursor(EdgeAt(point) switch
+        {
+            WindowEdge.NorthWest => StandardCursorType.TopLeftCorner,
+            WindowEdge.SouthEast => StandardCursorType.BottomRightCorner,
+            WindowEdge.NorthEast => StandardCursorType.TopRightCorner,
+            WindowEdge.SouthWest => StandardCursorType.BottomLeftCorner,
+            WindowEdge.West => StandardCursorType.LeftSide,
+            WindowEdge.East => StandardCursorType.RightSide,
+            WindowEdge.North => StandardCursorType.TopSide,
+            WindowEdge.South => StandardCursorType.BottomSide,
+            _ => StandardCursorType.SizeAll,
+        });
+    }
+
+    /// <summary>"Ajustar ao tamanho da tela": ocupa o monitor inteiro onde a janela está.</summary>
+    private void FillScreen()
+    {
+        if ((Screens?.ScreenFromWindow(this) ?? Screens?.Primary) is not { } screen)
+            return;
+        if (_state.Framed)
+            Change(s => s with { Framed = false });
+        Position = screen.Bounds.Position;
+        Width = screen.Bounds.Width / screen.Scaling;
+        Height = screen.Bounds.Height / screen.Scaling;
+        QueueSave();
     }
 
     private void OnPressTunnel(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
+        // O "Concluir" do modo de mover é clicável: só o resto da janela arrasta.
+        if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null)
+            return;
         if (_editing || CtrlDown())
         {
             e.Handled = true;
-            BeginMoveDrag(e);
+            if (EdgeAt(e.GetPosition(this)) is { } edge)
+                BeginResizeDrag(edge, e);
+            else
+                BeginMoveDrag(e);
             UpdateCtrlMode();
         }
     }
@@ -481,6 +580,16 @@ public sealed class DeckWindow : Window
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int key);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint
+    {
+        public int X, Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

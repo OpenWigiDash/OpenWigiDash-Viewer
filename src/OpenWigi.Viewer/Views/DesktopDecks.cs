@@ -192,6 +192,22 @@ public static class DesktopDecks
     }
 
     private static TrayIcon? _tray;
+    private static bool? _trayLight;
+
+    /// <summary>Se a barra de tarefas está clara (o ícone da bandeja tem uma versão para cada). Só o app do Windows define.</summary>
+    public static Func<bool>? TaskbarIsLight { get; set; }
+
+    // O desenho da bandeja é próprio (assets/branding/tray): o ícone do app reduzido a 16 px some na barra.
+    private static void UpdateTrayIcon()
+    {
+        if (_tray is null)
+            return;
+        var light = TaskbarIsLight?.Invoke() ?? false;
+        if (light == _trayLight)
+            return;
+        _trayLight = light;
+        _tray.Icon = new WindowIcon(AssetLoader.Open(new Uri($"avares://OpenWigi.Viewer/Assets/tray-{(light ? "light" : "dark")}.ico")));
+    }
 
     // O ícone da bandeja: clique abre a janela; o menu abre e fecha cada deck e tem o "Sair".
     private static void CreateTray()
@@ -200,10 +216,13 @@ public static class DesktopDecks
             return;
         _tray = new TrayIcon
         {
-            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenWigi.Viewer/Assets/viewer.ico"))),
             ToolTipText = "OpenWigiDash Viewer",
             Menu = new NativeMenu(),
         };
+        UpdateTrayIcon();
+        // Trocou o tema do Windows: o ícone acompanha a barra de tarefas.
+        if (app.PlatformSettings is { } platform)
+            platform.ColorValuesChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTrayIcon);
         _tray.Clicked += (_, _) => ShowHome();
         TrayIcon.SetIcons(app, [_tray]);
         UpdateTrayMenu();
