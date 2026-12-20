@@ -7,7 +7,7 @@ using Avalonia.Android;
 namespace OpenWigi.Viewer.Android;
 
 [Activity(
-    Label = "OpenWigi",
+    Label = "OpenWigi Viewer",
     Theme = "@style/MyTheme.NoActionBar",
     Icon = "@drawable/icon",
     MainLauncher = true,

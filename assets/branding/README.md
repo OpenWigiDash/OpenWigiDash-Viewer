@@ -14,4 +14,4 @@ logo. Proposta e telas: [canvas de identidade](https://claude.ai/artifact/EHanqj
 | `png/` | Os tamanhos em PNG (o de 1024 vai para o ícone do iOS) |
 
 Cores próprias, para não confundir com o Manager (grafite, vermelho e ciano): azul-marinho `#22325C`/`#0E1733`, laranja `#FF7A1A` e âmbar `#FFC53D` (escolha do Victor em 19/12/2026).
-No celular o nome embaixo do ícone é **OpenWigi** (o completo corta; escolha do Victor em 20/12/2026); na loja e no Windows, OpenWigiDash Viewer.
+No celular o nome do app é **OpenWigi Viewer** (escolha do Victor em 20/12/2026; a tela inicial pode cortar o nome); na loja e no Windows, OpenWigiDash Viewer.
