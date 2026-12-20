@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -7,86 +8,199 @@ using Avalonia.Threading;
 namespace OpenWigi.Viewer.Views;
 
 /// <summary>
-/// A lista de decks salvos e o "Adicionar deck": cola o link de pareamento que o OpenWigiDash do PC mostra em
-/// Conexões (o mesmo do QR). O Viewer confere o link com o PC antes de salvar.
+/// A página Decks: os decks salvos em cards e o "Adicionar deck", que pede o link de pareamento que o OpenWigiDash do
+/// PC mostra em Conexões (o mesmo do QR). O Viewer confere o link com o PC antes de salvar. No Windows cada card
+/// mostra se o deck está na tela e tem "Mover e ajustar" e "Fechar".
 /// </summary>
 public sealed class HomeView : UserControl
 {
-    private readonly StackPanel _list = new() { Spacing = 8 };
+    private readonly bool _desktop;
+    private readonly UniformGrid _list;
+    private readonly TextBlock _empty = new()
+    {
+        Text = "Nenhum deck ainda. Toque em \"Adicionar deck\" e cole o link que o OpenWigiDash do PC mostra.",
+        Foreground = ViewerTheme.Muted,
+        TextWrapping = TextWrapping.Wrap,
+    };
     private readonly TextBox _link = new() { PlaceholderText = "http://192.168.0.10:47800/?t=…" };
     private readonly TextBox _name = new() { PlaceholderText = "Nome (opcional, ex.: Deck do escritório)" };
-    private readonly Button _add = new() { Content = "Adicionar deck" };
-    private readonly TextBlock _error = new() { Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly Button _add = ViewerTheme.Primary("Adicionar");
+    private readonly Button _cancel = ViewerTheme.Secondary("Cancelar");
+    private readonly Button _showAdd = ViewerTheme.Primary("+ Adicionar deck");
+    private readonly Border _addCard;
+    private readonly TextBlock _error = new() { Foreground = ViewerTheme.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false };
 
-    public HomeView()
+    public HomeView(bool desktop = false)
     {
+        _desktop = desktop;
+        _list = new UniformGrid { Columns = desktop ? 2 : 1, ColumnSpacing = 14, RowSpacing = 14 };
         _add.Click += async (_, _) => await AddAsync();
-        var title = new TextBlock { Text = "OpenWigiDash Viewer", FontSize = 22, FontWeight = FontWeight.SemiBold };
+        _cancel.Click += (_, _) => ShowAddForm(false);
+        _showAdd.Click += (_, _) => ShowAddForm(true);
         var hint = new TextBlock
         {
             Text = "No OpenWigiDash do PC, abra Conexões > Dispositivos na rede, pareie este aparelho e cole aqui o link " +
                 "(o mesmo do QR).",
             TextWrapping = TextWrapping.Wrap,
-            Opacity = 0.75,
+            Foreground = ViewerTheme.Muted,
         };
-        var addCard = new Border
+        _addCard = ViewerTheme.CardOf(new StackPanel
         {
-            Background = new SolidColorBrush(Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF)),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(14),
-            Child = new StackPanel { Spacing = 8, Children = { hint, _link, _name, _add, _error } },
-        };
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = "Adicionar deck", FontWeight = FontWeight.SemiBold, FontSize = 15, Foreground = ViewerTheme.Text },
+                hint,
+                _link,
+                _name,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _add, _cancel } },
+                _error,
+            },
+        });
+        _addCard.IsVisible = false;
+
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        header.Children.Add(ViewerTheme.PageTitle("Decks", "Painéis que o OpenWigiDash de outros PCs (ou deste) mostra aqui."));
+        _showAdd.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(_showAdd, 1);
+        header.Children.Add(_showAdd);
+
         Content = new ScrollViewer
         {
             Content = new StackPanel
             {
-                Margin = new Thickness(20),
+                Margin = desktop ? new Thickness(26, 22) : new Thickness(16),
                 Spacing = 16,
-                MaxWidth = 640,
-                Children = { title, _list, addCard },
+                Children = { header, _addCard, _empty, _list },
             },
         };
         App.Decks.Changed += () => Dispatcher.UIThread.Post(Refresh);
+        if (desktop)
+            DesktopDecks.Changed += Refresh;
         Refresh();
     }
 
     /// <summary>Pediu para abrir o deck.</summary>
     public event Action<SavedDeck>? Open;
 
+    private void ShowAddForm(bool show)
+    {
+        _addCard.IsVisible = show;
+        _showAdd.IsVisible = !show;
+        if (show)
+            _link.Focus();
+        else
+            ShowError(null);
+    }
+
     private void Refresh()
     {
         _list.Children.Clear();
         var decks = App.Decks.Load();
-        if (decks.Count == 0)
-        {
-            _list.Children.Add(new TextBlock { Text = "Nenhum deck ainda.", Opacity = 0.6 });
-            return;
-        }
+        _empty.IsVisible = decks.Count == 0;
+        // Sem deck nenhum, o formulário já vem aberto (no celular é a primeira coisa a fazer).
+        if (decks.Count == 0 && !_addCard.IsVisible)
+            ShowAddForm(true);
         foreach (var deck in decks)
+            _list.Children.Add(CardFor(deck));
+    }
+
+    private Control CardFor(SavedDeck deck)
+    {
+        var status = _desktop ? DesktopDecks.StatusOf(deck.Id) : DeckStatus.Closed;
+        var name = new TextBlock
         {
-            var open = new Button { Content = "Abrir" };
-            open.Click += (_, _) => Open?.Invoke(deck);
-            var remove = new Button { Content = "Remover" };
-            remove.Click += (_, _) => App.Decks.Remove(deck.Id);
-            var info = new StackPanel
+            Text = deck.Name,
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 15,
+            Foreground = ViewerTheme.Text,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        var pc = new TextBlock
+        {
+            Text = PcLine(deck),
+            FontSize = 12,
+            Foreground = ViewerTheme.Muted,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        top.Children.Add(new StackPanel { Spacing = 1, Children = { name, pc } });
+        if (_desktop)
+        {
+            var chip = status switch
             {
-                Children =
-                {
-                    new TextBlock { Text = deck.Name, FontWeight = FontWeight.SemiBold },
-                    new TextBlock { Text = deck.Pc is { } pc ? $"PC: {pc}" : DeckLink.Parse(deck.Link)?.Authority ?? deck.Link, Opacity = 0.6, FontSize = 12 },
-                },
+                DeckStatus.OnScreen => ViewerTheme.Chip(MonitorName(deck) is { } m ? $"Na tela · {m}" : "Na tela", "#0F3B2E", "#5BE3A8"),
+                DeckStatus.WaitingMonitor => ViewerTheme.Chip("Esperando o monitor", "#4A3A10", "#FFC53D"),
+                _ => ViewerTheme.Chip("Fechado", "#2A2F45", "#9AA7C7"),
             };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { open, remove } };
-            var row = new DockPanel { Children = { buttons, info } };
-            DockPanel.SetDock(buttons, Dock.Right);
-            _list.Children.Add(new Border
+            ToolTip.SetTip(chip, status switch
             {
-                Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(12, 8),
-                Child = row,
+                DeckStatus.WaitingMonitor => "O monitor onde este deck fica não está ligado. Ele aparece sozinho quando o monitor voltar.",
+                DeckStatus.OnScreen => "Aberto na própria janela.",
+                _ => "Não está na tela.",
             });
+            chip.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(chip, 1);
+            top.Children.Add(chip);
         }
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (status == DeckStatus.Closed)
+        {
+            var open = ViewerTheme.Primary("Abrir");
+            open.Click += (_, _) => Open?.Invoke(deck);
+            buttons.Children.Add(open);
+        }
+        else
+        {
+            var edit = ViewerTheme.Secondary("Mover e ajustar");
+            edit.Click += (_, _) => DesktopDecks.Edit(deck.Id);
+            edit.IsEnabled = status == DeckStatus.OnScreen;
+            var close = ViewerTheme.Secondary("Fechar");
+            close.Click += (_, _) => DesktopDecks.CloseDeck(deck.Id);
+            buttons.Children.Add(edit);
+            buttons.Children.Add(close);
+        }
+
+        var more = new Button
+        {
+            Content = "⋯",
+            FontSize = 16,
+            Padding = new Thickness(10, 2),
+            Background = Brushes.Transparent,
+            Foreground = ViewerTheme.Muted,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        ToolTip.SetTip(more, "Mais opções");
+        var remove = new MenuItem { Header = "Remover deck" };
+        remove.Click += (_, _) => App.Decks.Remove(deck.Id);
+        more.Flyout = new MenuFlyout { Items = { remove } };
+
+        var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(more, 1);
+        bottom.Children.Add(buttons);
+        bottom.Children.Add(more);
+
+        return ViewerTheme.CardOf(new StackPanel { Spacing = 12, Children = { top, bottom } });
+    }
+
+    private static string PcLine(SavedDeck deck)
+    {
+        var address = DeckLink.Parse(deck.Link)?.Authority;
+        if (deck.Pc is not { } pc)
+            return address ?? deck.Link;
+        if (address is not null && (address.StartsWith("127.", StringComparison.Ordinal) || address.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)))
+            return $"Este PC ({pc})";
+        return address is null ? pc : $"{pc} · {address}";
+    }
+
+    // "\\.\DISPLAY2" vira "Monitor 2"; um nome de verdade (ex.: "DELL U2720Q") fica como está.
+    private static string? MonitorName(SavedDeck deck)
+    {
+        if (deck.Window?.Placement?.Monitor is not { Length: > 0 } monitor)
+            return null;
+        const string prefix = @"\\.\DISPLAY";
+        return monitor.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? $"Monitor {monitor[prefix.Length..]}" : monitor;
     }
 
     private async Task AddAsync()
@@ -110,6 +224,7 @@ public sealed class HomeView : UserControl
             App.Decks.Save(new SavedDeck(Guid.NewGuid(), name, link.ToString(), pc));
             _link.Text = string.Empty;
             _name.Text = string.Empty;
+            ShowAddForm(false);
         }
         finally
         {
@@ -119,6 +234,8 @@ public sealed class HomeView : UserControl
 
     public void ShowError(string? text)
     {
+        if (text is not null && !_addCard.IsVisible)
+            ShowAddForm(true);
         _error.Text = text;
         _error.IsVisible = text is not null;
     }
