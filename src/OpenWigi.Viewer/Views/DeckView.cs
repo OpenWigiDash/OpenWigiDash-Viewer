@@ -35,6 +35,9 @@ public sealed class DeckView : Grid
     {
         Background = Brushes.Black;
         ClipToBounds = true;
+        // Segurar o dedo é o long-press do painel (no PC): não pode virar o "segurar = botão direito" que abre o menu
+        // da janela numa tela de toque.
+        InputElement.SetIsHoldingEnabled(this, false);
         Children.Add(_image);
 
         _retry.Click += (_, _) => _client?.Retry();
