@@ -19,6 +19,8 @@ public class MainActivity : AvaloniaMainActivity
         base.OnCreate(savedInstanceState);
         // É um painel: a tela não apaga nem bloqueia enquanto o Viewer está na frente.
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
+        // O tema deixa a janela sem fundo; o que o app não desenha (a faixa da câmera) ficava cinza. Preto, como o deck.
+        Window?.SetBackgroundDrawable(new global::Android.Graphics.Drawables.ColorDrawable(global::Android.Graphics.Color.Black));
         HideSystemBars();
     }
 
