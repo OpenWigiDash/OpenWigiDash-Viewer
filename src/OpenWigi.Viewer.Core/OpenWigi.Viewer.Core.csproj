@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O protocolo do deck (WebSocket do OpenWigiDash Manager), sem nada de interface: serve aos três apps e aos testes. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Os apps de celular cortam código (trimming): com isto, o build do Windows já acusa o que quebraria lá. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>OpenWigi.Viewer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenWigi.Viewer.Core.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (testes + instalador)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/OpenWigi.Viewer.Core.Tests -c Release
+      # Versão de teste 0.0.N: abaixo de qualquer release, então o Viewer instalado daqui se atualiza sozinho.
+      - run: ./scripts/Build-Installer.ps1 -Version 0.0.${{ github.run_number }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenWigiDashViewer-windows
+          path: out/installer/OpenWigiDashViewer.msi
+
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install android
+      # Assinado com a chave de depuração: serve para instalar no celular à mão (fora da loja).
+      - run: dotnet publish src/OpenWigi.Viewer.Android -c Release -o out/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenWigiDashViewer-android
+          path: out/android/*-Signed.apk
+
+  ios:
+    name: iOS (simulador, sem assinatura)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      # O workload de iOS do .NET 10 pede o Xcode 27, que os runners ainda não têm (param no 26.6): usa o mais novo
+      # e pula a checagem de versão no build do simulador. Sem assinar: o codesign ad hoc falha no runner (timestamp).
+      - name: Xcode mais novo do runner
+        run: |
+          ls -d /Applications/Xcode_*.app
+          newest=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sed -E 's/.*Xcode_([0-9.]+)\.app/\1 &/' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 | cut -d' ' -f2-)
+          echo "Usando $newest"
+          sudo xcode-select -s "$newest"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet workload install ios
+      - run: dotnet build src/OpenWigi.Viewer.iOS -c Debug -r iossimulator-arm64 -p:ValidateXcodeVersion=false -p:EnableCodeSigning=false

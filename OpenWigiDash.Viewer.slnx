@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenWigi.Viewer.Core/OpenWigi.Viewer.Core.csproj" />
+    <Project Path="src/OpenWigi.Viewer/OpenWigi.Viewer.csproj" />
+    <Project Path="src/OpenWigi.Viewer.Desktop/OpenWigi.Viewer.Desktop.csproj" />
+    <Project Path="src/OpenWigi.Viewer.Android/OpenWigi.Viewer.Android.csproj">
+      <Deploy />
+    </Project>
+    <Project Path="src/OpenWigi.Viewer.iOS/OpenWigi.Viewer.iOS.csproj">
+      <Deploy />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenWigi.Viewer.Core.Tests/OpenWigi.Viewer.Core.Tests.csproj" />
+  </Folder>
+</Solution>

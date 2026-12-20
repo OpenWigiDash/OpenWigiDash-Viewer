@@ -1,0 +1,12 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+
+  <!-- O MSI do Viewer: por usuário (sem UAC), em %LOCALAPPDATA%\Programs\OpenWigiDash Viewer. -->
+  <PropertyGroup>
+    <OutputName>OpenWigiDashViewer</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>Version=$(Version);PublishDir=$(PublishDir);BrandingDir=$(BrandingDir)</DefineConstants>
+    <!-- ICE91: arquivo no perfil do usuário (é a ideia); ICE61: AllowSameVersionUpgrades (de propósito). -->
+    <SuppressIces>ICE61;ICE91</SuppressIces>
+  </PropertyGroup>
+
+</Project>
