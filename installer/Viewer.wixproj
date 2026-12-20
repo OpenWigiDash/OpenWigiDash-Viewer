@@ -9,8 +9,11 @@
     <SuppressIces>ICE61;ICE91</SuppressIces>
   </PropertyGroup>
 
-  <!-- O Bundle (Setup.exe) é outro projeto: o MSI não compila os .wxs dele. -->
+  <!-- O Bundle (Setup.exe) é outro projeto: o MSI compila só o Package.wxs, não os .wxs de Bundle\. -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Bundle\**" />
+    <Compile Include="Package.wxs" />
   </ItemGroup>
 </Project>
