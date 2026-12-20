@@ -24,6 +24,17 @@ pela rede e manda o toque de volta. Dá para instalar só o Viewer, sem o Manage
 - **Publicar uma versão:** Actions > **Release** > Run workflow, com a versão sem o "v" (ex.: `0.2.0`). Sai a release
   `v0.2.0` com o MSI, o APK e o `SHA256SUMS.txt`. Para gerar o MSI na máquina: `pwsh scripts/Build-Installer.ps1 -Version 0.2.0`.
 
+## Android (APK)
+
+Por enquanto o app do Android sai só como APK, na release do GitHub (`OpenWigiDashViewer.apk`), para instalar à mão
+(Configurações > permitir instalar apps desta fonte). Atualizar = baixar o APK novo e instalar por cima.
+
+- O workflow **Release** assina o APK sempre com a mesma chave (secrets `ANDROID_KEYSTORE_BASE64` e
+  `ANDROID_KEYSTORE_PASSWORD`, alias `openwigidash-viewer`). Perder a chave = não dá mais para atualizar por cima;
+  guarde um backup fora do GitHub.
+- O APK do CI (dos PRs) é assinado com a chave de depuração: serve para testar, mas para trocar por um da release é
+  preciso desinstalar antes.
+
 ## Projetos
 
 | Projeto | O que é |

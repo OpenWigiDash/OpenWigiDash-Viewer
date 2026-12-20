@@ -56,10 +56,27 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet workload install android
+      # A chave de assinatura da release (sempre a mesma: o Android só aceita atualizar um app assinado com a mesma
+      # chave). Fica nos secrets ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_PASSWORD; sem eles a release para aqui.
+      - name: Chave de assinatura
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Faltam os secrets ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_PASSWORD (ver README, Android)."
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/viewer.keystore"
       # versionCode = número desta execução do workflow: só cresce, como o Android exige.
       - run: >
           dotnet publish src/OpenWigi.Viewer.Android -c Release -o out/android
           -p:Version=${{ needs.windows.outputs.version }} -p:ApplicationVersion=${{ github.run_number }}
+          -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$RUNNER_TEMP/viewer.keystore"
+          -p:AndroidSigningKeyAlias=openwigidash-viewer
+          -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - run: cp out/android/*-Signed.apk OpenWigiDashViewer.apk
       - uses: actions/upload-artifact@v4
         with:
