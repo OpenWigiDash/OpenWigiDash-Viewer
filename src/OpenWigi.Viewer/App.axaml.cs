@@ -11,6 +11,10 @@ public partial class App : Application
     public static DeckStore Decks { get; } = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenWigiDash", "Viewer", "decks.json"));
 
+    /// <summary>Os ajustes do Viewer (hoje, só a chave das versões beta).</summary>
+    public static ViewerSettingsStore Settings { get; } = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenWigiDash", "Viewer", "settings.json"));
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()

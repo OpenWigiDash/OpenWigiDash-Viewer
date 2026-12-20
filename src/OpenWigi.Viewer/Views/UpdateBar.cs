@@ -33,6 +33,9 @@ public sealed class UpdateBar : Border
     /// </summary>
     public static Func<string, bool>? Installer { get; set; }
 
+    /// <summary>Se a faixa vai funcionar neste app (Windows instalado, não build de desenvolvimento).</summary>
+    public bool Enabled => Installer is not null && _current is not null;
+
     /// <summary>Quem avisa fora da janela (o toast do Windows). Opcional: sem ele, só a faixa.</summary>
     public static IUpdateNotifier? Notifier { get; set; }
 
@@ -66,6 +69,16 @@ public sealed class UpdateBar : Border
             await CheckAsync();
         };
         _timer.Start();
+        App.Settings.Changed += settings => Dispatcher.UIThread.Post(() =>
+        {
+            // Desligou a beta com uma beta na faixa: some. Ligou: procura já, sem esperar o dia seguinte.
+            if (!settings.BetaUpdates && _release is { IsPrerelease: true } && !_busy)
+            {
+                _release = null;
+                IsVisible = false;
+            }
+            _ = CheckAsync();
+        });
     }
 
     private async Task CheckAsync()
@@ -74,7 +87,7 @@ public sealed class UpdateBar : Border
             return;
         try
         {
-            var release = await new ViewerUpdates(_http).CheckAsync(_current, includePrerelease: _current.IsPrerelease);
+            var release = await new ViewerUpdates(_http).CheckAsync(_current, includePrerelease: App.Settings.Load(_current).BetaUpdates);
             if (release is null || !release.CanDownload || release.Tag == _dismissed)
                 return;
             _release = release;
