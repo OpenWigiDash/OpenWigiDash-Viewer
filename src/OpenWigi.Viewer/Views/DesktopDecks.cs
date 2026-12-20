@@ -47,7 +47,7 @@ public static class DesktopDecks
     private static void RaiseChanged() => Dispatcher.UIThread.Post(() => Changed?.Invoke());
 
     /// <summary>
-    /// Começo do app: abre os decks que estavam abertos e, se não veio <c>--background</c> (ou não abriu deck nenhum),
+    /// Começo do app: abre os decks marcados para abrir ao iniciar (ou, sem escolha, os que estavam abertos) e, se não veio <c>--background</c> (ou não abriu deck nenhum),
     /// a lista. Depois trata o resto da linha de comando (<c>--add</c>).
     /// </summary>
     public static void Start(IClassicDesktopStyleApplicationLifetime desktop, string[] args)
@@ -59,7 +59,7 @@ public static class DesktopDecks
         App.Decks.Changed += () => Dispatcher.UIThread.Post(CloseRemoved);
         _home = new MainWindow();
         CreateTray();
-        foreach (var deck in App.Decks.Load().Where(d => d.Window is { Open: true }))
+        foreach (var deck in App.Decks.Load().Where(d => d.Window is { OpensAtStart: true }))
             OpenDeck(deck);
         // Abrindo com o Windows: só os decks e o ícone da bandeja.
         var background = args.Contains(BackgroundArgument, StringComparer.OrdinalIgnoreCase);

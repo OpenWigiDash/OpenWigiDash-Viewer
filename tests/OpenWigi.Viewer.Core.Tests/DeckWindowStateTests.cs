@@ -18,6 +18,21 @@ public sealed class DeckWindowStateTests : IDisposable
     }
 
     [Fact]
+    public void Abrir_ao_iniciar_vale_a_escolha_e_sem_ela_o_ultimo_estado()
+    {
+        Assert.True(new DeckWindowState(Open: true).OpensAtStart);
+        Assert.False(new DeckWindowState(Open: false).OpensAtStart);
+        Assert.False(new DeckWindowState(Open: true, OpenAtStart: false).OpensAtStart);
+        Assert.True(new DeckWindowState(Open: false, OpenAtStart: true).OpensAtStart);
+
+        var store = Store;
+        var deck = new SavedDeck(Guid.NewGuid(), "Deck", "http://10.0.0.2:47800/?t=abc", "PC", new DeckWindowState(Open: true));
+        store.Save(deck);
+        store.Update(deck.Id, d => d with { Window = d.Window! with { OpenAtStart = false } });
+        Assert.False(Assert.Single(Store.Load()).Window?.OpensAtStart);
+    }
+
+    [Fact]
     public void Guarda_a_janela_do_deck()
     {
         var store = Store;

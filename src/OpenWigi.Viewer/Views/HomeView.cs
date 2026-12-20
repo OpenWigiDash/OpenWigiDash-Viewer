@@ -190,7 +190,23 @@ public sealed class HomeView : UserControl
         bottom.Children.Add(buttons);
         bottom.Children.Add(more);
 
-        return ViewerTheme.CardOf(new StackPanel { Spacing = 12, Children = { top, bottom } });
+        var card = new StackPanel { Spacing = 12, Children = { top, bottom } };
+        if (_desktop)
+        {
+            // Quais decks abrem sozinhos quando o Viewer inicia (também com o Windows). Sem escolha ainda: os que
+            // estavam abertos quando ele fechou.
+            var atStart = new CheckBox
+            {
+                Content = "Abrir quando o Viewer iniciar",
+                IsChecked = deck.Window?.OpensAtStart ?? false,
+                Foreground = ViewerTheme.Muted,
+                FontSize = 13,
+            };
+            atStart.IsCheckedChanged += (_, _) => App.Decks.Update(deck.Id,
+                d => d with { Window = (d.Window ?? new DeckWindowState()) with { OpenAtStart = atStart.IsChecked == true } });
+            card.Children.Insert(1, atStart);
+        }
+        return ViewerTheme.CardOf(card);
     }
 
     private static string PcLine(SavedDeck deck)
