@@ -77,6 +77,7 @@ public sealed class DeckWindow : Window
             Child = Overlay("Arraste para mover · roda do mouse: tamanho", done: false),
         };
         var root = new Grid { Children = { _view, _editFrame, _ctrlFrame } };
+        InputElement.SetIsHoldingEnabled(root, false);
         root.ContextMenu = BuildMenu(deck.Name, out _layers);
         Content = root;
 
