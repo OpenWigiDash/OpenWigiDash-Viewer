@@ -11,6 +11,7 @@
     <PackageVersion Include="Avalonia.iOS" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Android" Version="12.2.2" />
     <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.2.0.2" />
+    <PackageVersion Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.18" />
     <!-- Setup.exe do Windows (installer/Bundle), na mesma versão do WixToolset.Sdk. -->
     <PackageVersion Include="WixToolset.BootstrapperApplications.wixext" Version="6.0.2" />
     <!-- Testes -->

@@ -18,17 +18,24 @@ public sealed class HomeView : UserControl
     private readonly UniformGrid _list;
     private readonly TextBlock _empty = new()
     {
-        Text = "Nenhum deck ainda. Toque em \"Adicionar deck\" e cole o link que o OpenWigiDash do PC mostra.",
+        Text = "Nenhum deck ainda. Toque em \"Adicionar deck\" e digite o código (ou cole o link) que o OpenWigiDash do PC mostra.",
         Foreground = ViewerTheme.Muted,
         TextWrapping = TextWrapping.Wrap,
     };
-    private readonly TextBox _link = new() { PlaceholderText = "http://192.168.0.10:47800/?t=…" };
+    private readonly TextBox _link = new() { PlaceholderText = "Código (ex.: 482 913) ou link http://…/?t=…" };
+    private readonly Button _scan = ViewerTheme.Secondary("Ler QR");
     private readonly TextBox _name = new() { PlaceholderText = "Nome (opcional, ex.: Deck do escritório)" };
     private readonly Button _add = ViewerTheme.Primary("Adicionar");
     private readonly Button _cancel = ViewerTheme.Secondary("Cancelar");
     private readonly Button _showAdd = ViewerTheme.Primary("+ Adicionar deck");
     private readonly Border _addCard;
     private readonly TextBlock _error = new() { Foreground = ViewerTheme.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+
+    /// <summary>
+    /// Lê um QR com a câmera e devolve o texto dele (null = cancelou). Só existe onde há câmera: o Android põe o leitor
+    /// do Google Play Services aqui; sem ele, o botão "Ler QR" não aparece.
+    /// </summary>
+    public static Func<Task<string?>>? ScanQr { get; set; }
 
     public HomeView(bool desktop = false)
     {
@@ -37,10 +44,12 @@ public sealed class HomeView : UserControl
         _add.Click += async (_, _) => await AddAsync();
         _cancel.Click += (_, _) => ShowAddForm(false);
         _showAdd.Click += (_, _) => ShowAddForm(true);
+        _scan.IsVisible = ScanQr is not null;
+        _scan.Click += async (_, _) => await ScanAsync();
         var hint = new TextBlock
         {
-            Text = "No OpenWigiDash do PC, abra Conexões > Dispositivos na rede, pareie este aparelho e cole aqui o link " +
-                "(o mesmo do QR).",
+            Text = "No OpenWigiDash do PC, abra Conexões > Dispositivos na rede e pareie este aparelho. Digite aqui o código " +
+                "de 6 dígitos que aparece lá" + (ScanQr is null ? " ou cole o link." : ", leia o QR ou cole o link."),
             TextWrapping = TextWrapping.Wrap,
             Foreground = ViewerTheme.Muted,
         };
@@ -53,7 +62,7 @@ public sealed class HomeView : UserControl
                 hint,
                 _link,
                 _name,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _add, _cancel } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _add, _scan, _cancel } },
                 _error,
             },
         });
@@ -203,22 +212,66 @@ public sealed class HomeView : UserControl
         return monitor.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? $"Monitor {monitor[prefix.Length..]}" : monitor;
     }
 
+    private async Task ScanAsync()
+    {
+        if (ScanQr is null)
+            return;
+        ShowError(null);
+        try
+        {
+            if (await ScanQr() is not { Length: > 0 } text)
+                return;
+            if (DeckLink.Parse(text) is null)
+            {
+                ShowError("Esse QR não é de pareamento do OpenWigiDash.");
+                return;
+            }
+            _link.Text = text;
+            await AddAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Não deu para abrir o leitor de QR: {ex.Message}. Digite o código ou cole o link.");
+        }
+    }
+
     private async Task AddAsync()
     {
         ShowError(null);
-        if (DeckLink.Parse(_link.Text) is not { } link)
+        var code = PairingCode.Normalize(_link.Text);
+        var parsed = code is null ? DeckLink.Parse(_link.Text) : null;
+        if (code is null && parsed is null)
         {
-            ShowError("Isso não é um link de pareamento. Ele termina com ?t= e um código.");
+            ShowError("Digite o código de 6 dígitos que o OpenWigiDash mostra, ou cole o link de pareamento (ele termina com ?t= e um código).");
             return;
         }
         _add.IsEnabled = false;
+        _scan.IsEnabled = false;
         try
         {
-            var (pc, error) = await DeckClient.CheckAsync(link);
-            if (error is not null)
+            DeckLink link;
+            string? pc;
+            if (code is not null)
             {
-                ShowError(error);
-                return;
+                _add.Content = "Procurando o PC…";
+                var (found, foundPc, codeError) = await PairingCode.ResolveAsync(code);
+                if (found is null)
+                {
+                    ShowError(codeError);
+                    return;
+                }
+                (link, pc) = (found, foundPc);
+            }
+            else
+            {
+                link = parsed!;
+                var (checkedPc, error) = await DeckClient.CheckAsync(link);
+                if (error is not null)
+                {
+                    ShowError(error);
+                    return;
+                }
+                pc = checkedPc;
             }
             var name = string.IsNullOrWhiteSpace(_name.Text) ? $"Deck de {pc}" : _name.Text.Trim();
             App.Decks.Save(new SavedDeck(Guid.NewGuid(), name, link.ToString(), pc));
@@ -229,6 +282,8 @@ public sealed class HomeView : UserControl
         finally
         {
             _add.IsEnabled = true;
+            _scan.IsEnabled = true;
+            _add.Content = "Adicionar";
         }
     }
 

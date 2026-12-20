@@ -20,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
     <PackageReference Include="Xamarin.AndroidX.Core.SplashScreen" />
+    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenWigi.Viewer\OpenWigi.Viewer.csproj" />
