@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -409,6 +410,9 @@ public sealed class DeckWindow : Window
     private void OnPressTunnel(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        // O "Concluir" do modo de mover é clicável: só o resto da janela arrasta.
+        if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null)
             return;
         if (_editing || CtrlDown())
         {
