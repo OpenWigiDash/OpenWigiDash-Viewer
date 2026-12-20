@@ -7,9 +7,10 @@ logo. Proposta e telas: [canvas de identidade](https://claude.ai/artifact/EHanqj
 | Arquivo | Uso |
 | --- | --- |
 | `viewer.svg` | Desenho completo, sem fundo (Windows, 40 px ou mais) |
-| `viewer-small.svg` | Simplificado para 32 px ou menos: sem pé, gauge e gráfico, com o selo maior |
+| `viewer-small.svg` | Na grade de 16 px para 32 px ou menos (como o `openwigidash-16.svg` do Manager), com pé e selo pequeno |
 | `viewer-tile.svg` | Com fundo cheio, para o celular (o sistema arredonda ou recorta) |
 | `viewer.ico` | Windows: 16 a 32 px do simplificado, 40 a 256 px do completo |
+| `tray/tray-<tema>.svg` e `.ico` | Bandeja do Windows (16 a 48 px), no traço de 16 px do Manager: `-dark` para barra escura, `-light` para clara |
 | `png/` | Os tamanhos em PNG (o de 1024 vai para o ícone do iOS) |
 
 Cores próprias, para não confundir com o Manager (grafite, vermelho e ciano): azul-marinho `#22325C`/`#0E1733`, laranja `#FF7A1A` e âmbar `#FFC53D` (escolha do Victor em 19/12/2026).
