@@ -117,7 +117,7 @@ public sealed class HomeView : UserControl
         }
     }
 
-    private void ShowError(string? text)
+    public void ShowError(string? text)
     {
         _error.Text = text;
         _error.IsVisible = text is not null;
