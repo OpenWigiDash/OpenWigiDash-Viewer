@@ -1,6 +1,6 @@
 name: Release
 
-# Publica uma versão do Viewer: MSI do Windows, APK do Android e SHA256SUMS.txt numa release vX.Y.Z.
+# Publica uma versão do Viewer: Setup.exe e MSI do Windows, APK do Android e SHA256SUMS.txt numa release vX.Y.Z.
 # O Viewer instalado acha a release nova pela API do GitHub e se atualiza (ver ViewerUpdates).
 on:
   workflow_dispatch:
@@ -40,7 +40,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: msi
-          path: out/installer/OpenWigiDashViewer.msi
+          path: |
+            out/installer/OpenWigiDashViewer.msi
+            out/installer/OpenWigiDashViewer-Setup.exe
 
   android:
     name: Android (APK)
@@ -94,7 +96,7 @@ jobs:
           merge-multiple: true
       - name: SHA256SUMS.txt
         working-directory: dist
-        run: sha256sum OpenWigiDashViewer.msi OpenWigiDashViewer.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: sha256sum OpenWigiDashViewer-Setup.exe OpenWigiDashViewer.msi OpenWigiDashViewer.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Cria a tag e a release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,5 +104,5 @@ jobs:
         run: |
           flags=()
           [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
-          gh release create "v$VERSION" dist/OpenWigiDashViewer.msi dist/OpenWigiDashViewer.apk dist/SHA256SUMS.txt \
+          gh release create "v$VERSION" dist/OpenWigiDashViewer-Setup.exe dist/OpenWigiDashViewer.msi dist/OpenWigiDashViewer.apk dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenWigiDash Viewer $VERSION" --generate-notes "${flags[@]}"

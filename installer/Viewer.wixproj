@@ -9,4 +9,8 @@
     <SuppressIces>ICE61;ICE91</SuppressIces>
   </PropertyGroup>
 
+  <!-- O Bundle (Setup.exe) é outro projeto: o MSI não compila os .wxs dele. -->
+  <ItemGroup>
+    <Compile Remove="Bundle\**" />
+  </ItemGroup>
 </Project>

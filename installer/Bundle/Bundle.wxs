@@ -1,0 +1,36 @@
+<!--
+  OpenWigiDashViewer-Setup.exe: o que se baixa da release. Um .msi aparece sempre com o ícone genérico do
+  Windows Installer; o .exe do Burn leva o ícone do Viewer e mostra o logo na janela, igual ao do Manager.
+  Só encadeia o MSI por usuário, então continua sem UAC. O auto-update segue baixando o MSI.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+
+  <Bundle Name="OpenWigiDash Viewer"
+          Manufacturer="OpenWigiDash"
+          Version="$(Version)"
+          UpgradeCode="3C0E7A52-61B4-4F7E-9D6B-2B1F4C8E9A17"
+          IconSourceFile="$(BrandingDir)viewer.ico"
+          AboutUrl="https://github.com/OpenWigiDash/OpenWigiDash-Viewer">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense"
+                                              ThemeFile="Theme.xml"
+                                              LicenseUrl="https://github.com/OpenWigiDash/OpenWigiDashManager/blob/main/LICENSE"
+                                              LogoFile="$(BrandingDir)png\viewer-64.png"
+                                              SuppressOptionsUI="yes"
+                                              ShowVersion="yes" />
+      <!-- Ícone da janela e da barra de tarefas durante a instalação (Window/@IconFile do Theme.xml). -->
+      <Payload Name="viewer.ico" SourceFile="$(BrandingDir)viewer.ico" />
+    </BootstrapperApplication>
+
+    <!-- "Abrir" no fim: pelo explorer.exe, como um clique no menu Iniciar. -->
+    <Variable Name="LaunchTarget" Value="[WindowsFolder]explorer.exe" />
+    <Variable Name="LaunchArguments" Value="&quot;[LocalAppDataFolder]Programs\OpenWigiDash Viewer\OpenWigiDashViewer.exe&quot;" />
+
+    <Chain>
+      <MsiPackage SourceFile="$(MsiPath)" />
+    </Chain>
+  </Bundle>
+
+</Wix>

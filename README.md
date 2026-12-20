@@ -31,7 +31,8 @@ embaixo do principal, ou um pedaço de uma tela).
 
 ## Instalar e atualizar (Windows)
 
-- **Instalador próprio:** `OpenWigiDashViewer.msi`, por usuário. Não pede administrador e não precisa do Manager:
+- **Instalador próprio:** `OpenWigiDashViewer-Setup.exe` (o que se baixa; leva o ícone e o logo do Viewer) com o
+  `OpenWigiDashViewer.msi` dentro, por usuário. Não pede administrador e não precisa do Manager:
   vai para `%LOCALAPPDATA%\Programs\OpenWigiDash Viewer`, com atalho no menu Iniciar. Os decks salvos ficam em
   `%LOCALAPPDATA%\OpenWigiDash\Viewer` e sobrevivem a atualizar e desinstalar.
 - **Atualização automática:** o Viewer procura versão nova nas releases deste repositório ao abrir e uma vez por dia.
@@ -39,7 +40,7 @@ embaixo do principal, ou um pedaço de uma tela).
   release, fecha, instala (`msiexec /qb-`, sem UAC) e abre de novo. Com "Receber versões de teste (beta)" ligado (na janela principal), também recebe as betas (`-beta.N`); quem já está numa beta começa com a chave ligada.
   O registro fica em `%TEMP%\OpenWigiDash\Viewer\update\update.log`.
 - **Publicar uma versão:** Actions > **Release** > Run workflow, com a versão sem o "v" (ex.: `0.2.0`). Sai a release
-  `v0.2.0` com o MSI, o APK e o `SHA256SUMS.txt`. Para gerar o MSI na máquina: `pwsh scripts/Build-Installer.ps1 -Version 0.2.0`.
+  `v0.2.0` com o Setup.exe, o MSI, o APK e o `SHA256SUMS.txt`. Para gerar os dois na máquina: `pwsh scripts/Build-Installer.ps1 -Version 0.2.0`.
 
 ## Android (APK)
 
@@ -59,7 +60,7 @@ Por enquanto o app do Android sai só como APK, na release do GitHub (`OpenWigiD
 | `src/OpenWigi.Viewer.Core` | O protocolo: link de pareamento, WebSocket, RGB565, toque, reconexão. Sem interface. |
 | `src/OpenWigi.Viewer` | A interface em Avalonia, igual nos três apps. |
 | `src/OpenWigi.Viewer.Desktop` | O app do Windows (e o modo `--apply-update` que instala a atualização). |
-| `installer` | O MSI por usuário (WiX 6). |
+| `installer` | O MSI por usuário (WiX 6) e, em `installer/Bundle`, o Setup.exe com ícone e logo. |
 | `src/OpenWigi.Viewer.Android` | O app do Android (tela cheia, tela acesa). |
 | `src/OpenWigi.Viewer.iOS` | O app do iPhone/iPad. |
 | `tests/OpenWigi.Viewer.Core.Tests` | Testes do protocolo contra um servidor de mentira. |
