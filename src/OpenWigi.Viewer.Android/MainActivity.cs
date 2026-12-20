@@ -16,6 +16,8 @@ public class MainActivity : AvaloniaMainActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        // "Ler QR" no Adicionar deck (antes do base.OnCreate, que monta as telas).
+        Views.HomeView.ScanQr = () => QrScanner.ScanAsync(this);
         base.OnCreate(savedInstanceState);
         // É um painel: a tela não apaga nem bloqueia enquanto o Viewer está na frente.
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
