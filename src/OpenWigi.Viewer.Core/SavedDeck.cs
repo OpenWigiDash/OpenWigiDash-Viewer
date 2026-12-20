@@ -21,8 +21,9 @@ public enum DeckLayer
 /// <param name="Open">Estava aberta quando o Viewer fechou: abre de novo sozinha.</param>
 /// <param name="Placement">Onde fica; null = ainda não foi posta em lugar nenhum (abre no modo de mover).</param>
 /// <param name="Framed">Com a borda do Windows (barra de título, bordas de redimensionar e o X).</param>
+/// <param name="FullScreen">Tela cheia no monitor de <paramref name="Placement"/> (que guarda o tamanho de antes).</param>
 public sealed record DeckWindowState(bool Open = false, DeckPlacement? Placement = null, bool Framed = false,
-    DeckLayer Layer = DeckLayer.Topmost, bool Rounded = false);
+    DeckLayer Layer = DeckLayer.Topmost, bool Rounded = false, bool FullScreen = false);
 
 /// <summary>
 /// O lugar da janela, em pixels, relativo ao canto do monitor. Guardado pelo monitor (o nome que o Windows dá a ele e

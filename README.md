@@ -28,9 +28,10 @@ embaixo do principal, ou um pedaço de uma tela).
 
 - **Não rouba o foco:** o clique vira toque e quem estava digitando em outra janela continua nela. Fica fora da barra de
   tarefas e do Alt+Tab.
-- **Botão direito:** Mover e ajustar, Ajustar ao tamanho da tela, Mostrar a borda da janela, Cantos arredondados, Camada (sempre por cima, comum,
+- **Botão direito:** Mover e ajustar, Tela cheia, Mostrar a borda da janela, Cantos arredondados, Camada (sempre por cima, comum,
   atrás de todas), Reconectar, Abrir a lista de decks, Fechar e Sair do Viewer.
 - **Ctrl** com o mouse em cima mostra a moldura de mover na hora. **Ctrl + arrastar** move; **Ctrl + cantos ou bordas** e **Ctrl + roda do mouse** mudam o tamanho. O modo de mover não põe a moldura do Windows. Deck novo abre no modo de mover.
+- **Tela cheia** (menu): o Windows cobre o monitor inteiro do deck, sem borda e por cima da barra de tarefas. Fica salva e volta assim. Sai pelo menu ou com **Ctrl + arrastar** (só quando arrasta de fato), com o aviso "Saiu da tela cheia". As notificações do Windows só aparecem no monitor principal: com o deck em outro monitor, elas não cobrem o deck.
 - O lugar é guardado pelo monitor: desligou o monitor, a janela some e volta com ele. Decks abertos voltam abertos.
 - **Abrir com o Windows** (na lista): o Viewer entra só com os decks, sem a lista (`--background`). Fechar a lista com
   decks na tela só esconde a lista.
