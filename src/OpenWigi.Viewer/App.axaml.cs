@@ -21,7 +21,7 @@ public partial class App : Application
     {
         // Windows: a janela principal com a lista, e cada deck na própria janela.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow();
+            DesktopDecks.Start(desktop, desktop.Args ?? []);
         // Android.
         else if (ApplicationLifetime is IActivityApplicationLifetime activity)
             activity.MainViewFactory = () => new MobileShell();

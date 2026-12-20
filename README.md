@@ -12,6 +12,23 @@ pela rede e manda o toque de volta. Dá para instalar só o Viewer, sem o Manage
 2. No Viewer, cole o link (o mesmo do QR, `http://ip-do-pc:47800/?t=código`) em **Adicionar deck**.
 3. Abra o deck. A grade se ajusta ao tamanho da tela (ou da janela).
 
+## Janela do deck (Windows)
+
+Como o Dispositivo virtual do Manager: cada deck numa janela **sem borda, presa a um ponto de um monitor** (um de 5"
+embaixo do principal, ou um pedaço de uma tela).
+
+- **Não rouba o foco:** o clique vira toque e quem estava digitando em outra janela continua nela. Fica fora da barra de
+  tarefas e do Alt+Tab.
+- **Botão direito:** Mover e ajustar, Mostrar a borda da janela, Cantos arredondados, Camada (sempre por cima, comum,
+  atrás de todas), Reconectar, Abrir a lista de decks, Fechar e Sair do Viewer.
+- **Ctrl + arrastar** move; **Ctrl + roda do mouse** muda o tamanho. Deck novo abre no modo de mover.
+- O lugar é guardado pelo monitor: desligou o monitor, a janela some e volta com ele. Decks abertos voltam abertos.
+- **Abrir com o Windows** (na lista): o Viewer entra só com os decks, sem a lista (`--background`). Fechar a lista com
+  decks na tela só esconde a lista.
+- Só um Viewer por usuário: abrir de novo mostra a lista. `OpenWigiDashViewer.exe --add <link> [--name <nome>]` mostra
+  o deck do link (salva se for novo e abre no modo de mover); é como o Manager pede "exibir neste PC". O caminho do exe
+  fica em `HKCU\Software\OpenWigiDash\Viewer\ExePath`.
+
 ## Instalar e atualizar (Windows)
 
 - **Instalador próprio:** `OpenWigiDashViewer.msi`, por usuário. Não pede administrador e não precisa do Manager:

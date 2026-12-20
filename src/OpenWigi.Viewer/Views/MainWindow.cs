@@ -7,7 +7,7 @@ namespace OpenWigi.Viewer.Views;
 /// <summary>Windows: a lista de decks. Cada deck abre na própria janela, e várias podem ficar abertas.</summary>
 public sealed class MainWindow : Window
 {
-    private readonly Dictionary<Guid, DeckWindow> _open = [];
+    private readonly HomeView _home = new();
 
     public MainWindow()
     {
@@ -15,12 +15,22 @@ public sealed class MainWindow : Window
         Width = 560;
         Height = 620;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenWigi.Viewer/Assets/viewer.ico")));
-        var home = new HomeView();
-        home.Open += OpenDeck;
+        _home.Open += deck => DesktopDecks.OpenDeck(deck);
         var update = new UpdateBar();
         DockPanel.SetDock(update, Dock.Top);
         var dock = new DockPanel();
         dock.Children.Add(update);
+        var options = new StackPanel { Margin = new Thickness(20, 6, 20, 10), Spacing = 2 };
+        if (DesktopDecks.Startup is { } startup)
+        {
+            var atLogon = new CheckBox
+            {
+                Content = "Abrir com o Windows (os decks que estavam abertos voltam sozinhos)",
+                IsChecked = startup.Enabled,
+            };
+            atLogon.IsCheckedChanged += (_, _) => startup.Enabled = atLogon.IsChecked == true;
+            options.Children.Add(atLogon);
+        }
         if (update.Enabled)
         {
             // A chave "versões de teste (beta)", como a de Ajustes do Manager.
@@ -29,31 +39,28 @@ public sealed class MainWindow : Window
             {
                 Content = "Receber versões de teste (beta) do Viewer",
                 IsChecked = App.Settings.Load(current).BetaUpdates,
-                Margin = new Thickness(20, 6, 20, 10),
             };
             ToolTip.SetTip(beta, "As versões beta trazem novidades antes, mas podem ter problemas. Ao desligar, você fica " +
                 "nesta versão até sair a próxima estável.");
             beta.IsCheckedChanged += (_, _) =>
                 App.Settings.Save(App.Settings.Load(current) with { BetaUpdates = beta.IsChecked == true });
-            DockPanel.SetDock(beta, Dock.Bottom);
-            dock.Children.Add(beta);
+            options.Children.Add(beta);
         }
-        dock.Children.Add(home);
+        if (options.Children.Count > 0)
+        {
+            DockPanel.SetDock(options, Dock.Bottom);
+            dock.Children.Add(options);
+        }
+        dock.Children.Add(_home);
         Content = dock;
+
+        // Fechar a lista com decks na tela só esconde a lista (eles continuam); sem decks, o Viewer sai.
+        Closing += (_, e) =>
+        {
+            if (e.CloseReason is WindowCloseReason.WindowClosing && DesktopDecks.HomeClosing())
+                e.Cancel = true;
+        };
     }
 
-    private void OpenDeck(SavedDeck deck)
-    {
-        if (_open.TryGetValue(deck.Id, out var existing))
-        {
-            existing.Activate();
-            return;
-        }
-        if (DeckLink.Parse(deck.Link) is not { } link)
-            return;
-        var window = new DeckWindow(deck, link) { Icon = Icon };
-        window.Closed += (_, _) => _open.Remove(deck.Id);
-        _open[deck.Id] = window;
-        window.Show();
-    }
+    public void ShowError(string message) => _home.ShowError(message);
 }

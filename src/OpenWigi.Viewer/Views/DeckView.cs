@@ -193,6 +193,9 @@ public sealed class DeckView : Grid
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
+        // Só o botão esquerdo (ou o dedo) toca: o direito abre o menu da janela no Windows.
+        if (e.Pointer.Type == PointerType.Mouse && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
         var p = e.GetPosition(_image);
         if (p.Y < 32 && TopEdgeTapped is { } edge)
         {
