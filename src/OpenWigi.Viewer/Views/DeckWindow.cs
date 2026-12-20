@@ -42,6 +42,10 @@ public sealed class DeckWindow : Window
     private bool _waitingMonitor;
     private bool _ctrlMode;
     private readonly Grid _handles;
+    private readonly MenuItem _fullScreen = new() { Header = "Tela cheia", ToggleType = MenuItemToggleType.CheckBox };
+    private readonly Border _notice;
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private Point? _fullScreenPress;
     private const double EdgeSize = 10;
     private bool _closingByApp;
     private bool _started;
@@ -91,7 +95,25 @@ public sealed class DeckWindow : Window
                 HorizontalAlignment = h,
                 VerticalAlignment = v,
             });
-        var root = new Grid { Children = { _view, _editFrame, _ctrlFrame, _handles } };
+        // O aviso curto "Saiu da tela cheia" (Ctrl + arrastar tirou o deck da tela cheia).
+        _notice = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0xE0, 0x12, 0x13, 0x18)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 8),
+            Margin = new Thickness(12),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            IsHitTestVisible = false,
+            IsVisible = false,
+            Child = new TextBlock { Text = "Saiu da tela cheia", Foreground = Brushes.White },
+        };
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            _notice.IsVisible = false;
+        };
+        var root = new Grid { Children = { _view, _editFrame, _ctrlFrame, _handles, _notice } };
         InputElement.SetIsHoldingEnabled(root, false);
         root.ContextMenu = BuildMenu(deck.Name, out _layers);
         Content = root;
@@ -99,7 +121,12 @@ public sealed class DeckWindow : Window
         // Antes do DeckView: no modo de mover (ou com o Ctrl), o clique arrasta a janela e não vira toque.
         root.AddHandler(PointerPressedEvent, OnPressTunnel, RoutingStrategies.Tunnel);
         root.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
-        root.AddHandler(PointerMovedEvent, (_, e) => UpdateCursor(e.GetPosition(this)), RoutingStrategies.Tunnel);
+        root.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            OnFullScreenDrag(e);
+            UpdateCursor(e.GetPosition(this));
+        }, RoutingStrategies.Tunnel);
+        root.AddHandler(PointerReleasedEvent, (_, _) => _fullScreenPress = null, RoutingStrategies.Tunnel);
         // O Ctrl é lido do Windows e o mouse também (a janela não pega foco, então o Avalonia só fica sabendo do
         // mouse em cima dela depois de um clique): a moldura do Ctrl aparece assim que a tecla desce com o mouse aqui.
         _ctrlWatch.Tick += (_, _) => UpdateCtrlMode();
@@ -169,6 +196,8 @@ public sealed class DeckWindow : Window
     /// <summary>Entra no modo de mover (o deck já aberto que alguém pediu de novo, ou "Mover e ajustar").</summary>
     public void StartEditing()
     {
+        if (_state.FullScreen)
+            SetFullScreen(false);
         _editing = true;
         Apply();
     }
@@ -232,9 +261,8 @@ public sealed class DeckWindow : Window
                 StartEditing();
         };
         menu.Items.Add(_move);
-        var fill = new MenuItem { Header = "Ajustar ao tamanho da tela" };
-        fill.Click += (_, _) => FillScreen();
-        menu.Items.Add(fill);
+        _fullScreen.Click += (_, _) => SetFullScreen(!_state.FullScreen);
+        menu.Items.Add(_fullScreen);
         _frame.Click += (_, _) => Change(s => s with { Framed = !s.Framed });
         menu.Items.Add(_frame);
         _rounded.Click += (_, _) => Change(s => s with { Rounded = !s.Rounded });
@@ -263,11 +291,12 @@ public sealed class DeckWindow : Window
         quit.Click += (_, _) => Quit?.Invoke();
         menu.Items.Add(quit);
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Header = "Ctrl + arrastar: mover · Ctrl + cantos ou roda do mouse: tamanho", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = "Ctrl + arrastar: mover (e sai da tela cheia) · Ctrl + cantos ou roda: tamanho", IsEnabled = false });
         menu.Opening += (_, _) =>
         {
             _move.Header = _editing ? "Concluir mover e ajustar" : "Mover e ajustar";
             _frame.IsChecked = _state.Framed;
+            _fullScreen.IsChecked = _state.FullScreen;
             _rounded.IsChecked = _state.Rounded;
             foreach (var item in _layers)
                 item.IsChecked = (DeckLayer)item.Tag! == _state.Layer;
@@ -303,7 +332,7 @@ public sealed class DeckWindow : Window
         try
         {
             // O modo de mover não põe a moldura do Windows: o tamanho muda pelos cantos e bordas da própria janela.
-            var framed = _state.Framed;
+            var framed = _state.Framed && !_state.FullScreen;
             WindowDecorations = framed ? WindowDecorations.Full : WindowDecorations.None;
             // Redimensionável só com a moldura, no modo de mover ou com o Ctrl: no uso normal, um toque perto da borda é toque.
             CanResize = framed || _editing || _ctrlMode;
@@ -314,7 +343,13 @@ public sealed class DeckWindow : Window
             _editFrame.IsVisible = _editing;
             _handles.IsVisible = _editing || _ctrlMode;
             Cursor = _editing ? new Cursor(StandardCursorType.SizeAll) : Cursor.Default;
+            // Tela cheia: primeiro volta ao lugar guardado (o monitor certo), depois o Windows cobre o monitor inteiro.
+            // (Sempre volta ao normal antes: o monitor pode ter mudado.)
+            if (WindowState == WindowState.FullScreen)
+                WindowState = WindowState.Normal;
             Place();
+            if (_state.FullScreen && !_waitingMonitor && WindowState != WindowState.FullScreen)
+                WindowState = WindowState.FullScreen;
             if (_state.Layer == DeckLayer.Bottom)
                 SendToBottom();
         }
@@ -397,6 +432,9 @@ public sealed class DeckWindow : Window
 
     private void SavePlacement()
     {
+        // Em tela cheia o lugar guardado é o de antes dela (para onde a janela volta ao sair).
+        if (_state.FullScreen || WindowState == WindowState.FullScreen)
+            return;
         if (CurrentPlacement() is not { } placement || placement == _state.Placement)
             return;
         _state = _state with { Placement = placement };
@@ -445,9 +483,35 @@ public sealed class DeckWindow : Window
         return p.X >= x && p.Y >= y && p.X < x + w && p.Y < y + h;
     }
 
+    // Ctrl + arrastar em tela cheia: passou de alguns pixels, sai da tela cheia (com o aviso) e segue arrastando a
+    // janela no tamanho de antes, com o mouse no mesmo ponto relativo dela.
+    private void OnFullScreenDrag(PointerEventArgs e)
+    {
+        if (_fullScreenPress is not { } start || !_state.FullScreen)
+            return;
+        var point = e.GetPosition(this);
+        if (Math.Abs(point.X - start.X) < 6 && Math.Abs(point.Y - start.Y) < 6)
+            return;
+        _fullScreenPress = null;
+        var rx = Bounds.Width > 0 ? start.X / Bounds.Width : 0.5;
+        var ry = Bounds.Height > 0 ? start.Y / Bounds.Height : 0.5;
+        SetFullScreen(false, notice: true);
+        if (!OperatingSystem.IsWindows() || !GetCursorPos(out var cursor) || TryGetPlatformHandle()?.Handle is not { } hwnd)
+            return;
+        // O tamanho de antes da tela cheia (a janela ainda pode estar no tamanho do monitor neste instante).
+        var w = _state.Placement?.Width ?? Bounds.Width * RenderScaling;
+        var h = _state.Placement?.Height ?? Bounds.Height * RenderScaling;
+        Position = new PixelPoint((int)(cursor.X - rx * w), (int)(cursor.Y - ry * h));
+        // O mesmo que o BeginMoveDrag faz, sem precisar do clique: o Windows segue arrastando até soltar o botão.
+        ReleaseCapture();
+        SendMessage(hwnd, WmNcLButtonDown, (IntPtr)HtCaption, IntPtr.Zero);
+    }
+
     // Perto de um canto ou borda (no modo de mover ou com o Ctrl): puxa o tamanho em vez de mover.
     private WindowEdge? EdgeAt(Point point)
     {
+        if (_state.FullScreen)
+            return null;
         var w = Bounds.Width;
         var h = Bounds.Height;
         var left = point.X < EdgeSize;
@@ -486,17 +550,26 @@ public sealed class DeckWindow : Window
         });
     }
 
-    /// <summary>"Ajustar ao tamanho da tela": ocupa o monitor inteiro onde a janela está.</summary>
-    private void FillScreen()
+    /// <summary>
+    /// "Tela cheia": o Windows cobre o monitor inteiro (sem borda, por cima da barra de tarefas). Fica salva com o
+    /// deck e volta assim na próxima vez.
+    /// </summary>
+    private void SetFullScreen(bool on, bool notice = false)
     {
-        if ((Screens?.ScreenFromWindow(this) ?? Screens?.Primary) is not { } screen)
+        if (on == _state.FullScreen)
             return;
-        if (_state.Framed)
-            Change(s => s with { Framed = false });
-        Position = screen.Bounds.Position;
-        Width = screen.Bounds.Width / screen.Scaling;
-        Height = screen.Bounds.Height / screen.Scaling;
-        QueueSave();
+        if (on)
+        {
+            _editing = false;
+            SavePlacement(); // O lugar de agora é para onde ela volta ao sair.
+        }
+        Change(s => s with { FullScreen = on });
+        if (notice)
+        {
+            _notice.IsVisible = true;
+            _noticeTimer.Stop();
+            _noticeTimer.Start();
+        }
     }
 
     private void OnPressTunnel(object? sender, PointerPressedEventArgs e)
@@ -506,6 +579,13 @@ public sealed class DeckWindow : Window
         // O "Concluir" do modo de mover é clicável: só o resto da janela arrasta.
         if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null)
             return;
+        if (_state.FullScreen && CtrlDown())
+        {
+            // Só sai da tela cheia se arrastar de verdade (ver OnFullScreenDrag).
+            e.Handled = true;
+            _fullScreenPress = e.GetPosition(this);
+            return;
+        }
         if (_editing || CtrlDown())
         {
             e.Handled = true;
@@ -523,6 +603,8 @@ public sealed class DeckWindow : Window
         if (!_editing && !CtrlDown())
             return;
         e.Handled = true;
+        if (_state.FullScreen)
+            return;
         var factor = e.Delta.Y > 0 ? 1.05 : 1 / 1.05;
         var width = Math.Max(64 / RenderScaling, Width * factor);
         var height = Math.Max(40 / RenderScaling, Height * factor);
@@ -590,6 +672,16 @@ public sealed class DeckWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out CursorPoint point);
+
+    private const uint WmNcLButtonDown = 0x00A1;
+    private const int HtCaption = 2;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -34,6 +34,20 @@ public sealed class DeckWindowStateTests : IDisposable
     }
 
     [Fact]
+    public void Tela_cheia_fica_salva_com_o_lugar_de_antes()
+    {
+        var store = Store;
+        var deck = new SavedDeck(Guid.NewGuid(), "Deck", "http://10.0.0.2:47800/?t=abc", "PC");
+        store.Save(deck);
+        var placement = new DeckPlacement("\\\\.\\DISPLAY2", 1920, 0, 40, 30, 800, 200);
+        store.Update(deck.Id, d => d with { Window = new DeckWindowState(Open: true, Placement: placement, FullScreen: true) });
+
+        var saved = Assert.Single(Store.Load());
+        Assert.True(saved.Window?.FullScreen);
+        Assert.Equal(placement, saved.Window?.Placement);
+    }
+
+    [Fact]
     public void Deck_antigo_sem_janela_continua_lendo()
     {
         Directory.CreateDirectory(_folder);

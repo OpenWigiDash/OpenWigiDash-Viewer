@@ -38,11 +38,13 @@ public sealed class MobileShell : UserControl
             if (DeckLink.Parse(deck.Link) is not { } link)
                 return;
             Content = _deck;
+            Background = Brushes.Black;
             await _deck.ShowAsync(link);
         };
         _deck.BackRequested += async () => await BackAsync();
         _deck.TopEdgeTapped += async () => await BackAsync();
         Content = _tabsShell;
+        Background = ViewerTheme.Window;
     }
 
     private void AddTab(Grid bar, int column, string glyph, string text, Control page)
@@ -85,8 +87,17 @@ public sealed class MobileShell : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (TopLevel.GetTopLevel(this) is { } top)
-            top.BackRequested += async (_, args) =>
+        if (TopLevel.GetTopLevel(this) is not { } top)
+            return;
+        // Notch e cantos: o app desenha a tela toda (preto atrás), e o conteúdo fica dentro da área segura, para a
+        // câmera não cobrir tile nenhum.
+        if (top.InsetsManager is { } insets)
+        {
+            insets.DisplayEdgeToEdgePreference = true;
+            Padding = insets.SafeAreaPadding;
+            insets.SafeAreaChanged += (_, args) => Padding = args.SafeAreaPadding;
+        }
+        top.BackRequested += async (_, args) =>
             {
                 if (Content == _deck)
                 {
@@ -105,5 +116,6 @@ public sealed class MobileShell : UserControl
     {
         await _deck.StopAsync();
         Content = _tabsShell;
+        Background = ViewerTheme.Window;
     }
 }
