@@ -21,7 +21,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OpenWigiDashViewer-windows
-          path: out/installer/OpenWigiDashViewer.msi
+          path: |
+            out/installer/OpenWigiDashViewer.msi
+            out/installer/OpenWigiDashViewer-Setup.exe
 
   android:
     name: Android (APK)
