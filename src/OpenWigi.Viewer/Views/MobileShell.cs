@@ -96,13 +96,16 @@ public sealed class MobileShell : UserControl
         base.OnAttachedToVisualTree(e);
         if (TopLevel.GetTopLevel(this) is not { } top)
             return;
-        // Notch e cantos: o app desenha a tela toda (preto atrás), e o conteúdo fica dentro da área segura, para a
-        // câmera não cobrir tile nenhum.
+        // Notch, cantos e barras do Android: o app desenha a tela toda, e o conteúdo fica dentro da área segura, para
+        // a câmera e as barras não cobrirem nada. Quem aplica a margem é só este controle: o Avalonia também aplica
+        // sozinho (AutoSafeAreaPadding) no conteúdo do TopLevel, e as duas juntas davam margem dobrada ao abrir o app.
         if (top.InsetsManager is { } insets)
         {
+            TopLevel.SetAutoSafeAreaPadding(this, false);
+            if (top.Content is Control root && root != this)
+                TopLevel.SetAutoSafeAreaPadding(root, false);
             insets.DisplayEdgeToEdgePreference = true;
-            Padding = insets.SafeAreaPadding;
-            insets.SafeAreaChanged += (_, args) => Padding = args.SafeAreaPadding;
+            insets.SafeAreaChanged += (_, _) => UpdateSafeArea();
             SetDeckMode(Content == _deck);
         }
         top.BackRequested += async (_, args) =>
@@ -135,5 +138,14 @@ public sealed class MobileShell : UserControl
         if (TopLevel.GetTopLevel(this)?.InsetsManager is not { } insets)
             return;
         insets.IsSystemBarVisible = !deck;
+        // As barras aparecem ou somem um pouco depois: lê a área segura agora e de novo depois do próximo layout.
+        UpdateSafeArea();
+        Avalonia.Threading.Dispatcher.UIThread.Post(UpdateSafeArea, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private void UpdateSafeArea()
+    {
+        if (TopLevel.GetTopLevel(this)?.InsetsManager is { } insets)
+            Padding = insets.SafeAreaPadding;
     }
 }
