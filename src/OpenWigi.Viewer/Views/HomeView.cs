@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -133,7 +134,8 @@ public sealed class HomeView : UserControl
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-        top.Children.Add(new StackPanel { Spacing = 1, Children = { name, pc } });
+        var nameArea = new Panel();
+        top.Children.Add(new StackPanel { Spacing = 1, Children = { nameArea, pc } });
         if (_desktop)
         {
             var chip = status switch
@@ -183,7 +185,53 @@ public sealed class HomeView : UserControl
         ToolTip.SetTip(more, "Mais opções");
         var remove = new MenuItem { Header = "Remover deck" };
         remove.Click += (_, _) => App.Decks.Remove(deck.Id);
-        more.Flyout = new MenuFlyout { Items = { remove } };
+
+        // Renomear: o nome vira uma caixa de texto no próprio cartão. Enter (ou sair da caixa) grava; Esc desiste.
+        // O nome é só deste aparelho (o Manager continua com o dele).
+        var nameBox = new TextBox
+        {
+            Text = deck.Name,
+            FontSize = 15,
+            MaxLength = 60,
+            IsVisible = false,
+        };
+        var renaming = false;
+        void FinishRename(bool save)
+        {
+            if (!renaming)
+                return;
+            renaming = false;
+            var text = nameBox.Text?.Trim();
+            nameBox.IsVisible = false;
+            name.IsVisible = true;
+            if (save && !string.IsNullOrEmpty(text) && text != deck.Name)
+                App.Decks.Update(deck.Id, d => d with { Name = text });
+        }
+        nameBox.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter or Key.Escape)
+            {
+                e.Handled = true;
+                FinishRename(save: e.Key == Key.Enter);
+            }
+        };
+        nameBox.LostFocus += (_, _) => FinishRename(save: true);
+        var rename = new MenuItem { Header = "Renomear" };
+        rename.Click += (_, _) =>
+        {
+            renaming = true;
+            nameBox.Text = deck.Name;
+            name.IsVisible = false;
+            nameBox.IsVisible = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                nameBox.Focus();
+                nameBox.SelectAll();
+            }, DispatcherPriority.Input);
+        };
+        more.Flyout = new MenuFlyout { Items = { rename, remove } };
+        nameArea.Children.Add(name);
+        nameArea.Children.Add(nameBox);
 
         var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         Grid.SetColumn(more, 1);

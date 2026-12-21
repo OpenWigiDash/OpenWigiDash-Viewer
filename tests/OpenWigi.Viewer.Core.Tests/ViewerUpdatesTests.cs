@@ -32,6 +32,7 @@ public sealed class ViewerUpdatesTests
         [
           { "tag_name": "v0.3.0-beta.1", "name": "", "draft": false, "prerelease": true, "html_url": "https://x/b",
             "assets": [ { "name": "OpenWigiDashViewer.msi", "browser_download_url": "https://x/b.msi" },
+                        { "name": "OpenWigiDashViewer.apk", "browser_download_url": "https://x/b.apk" },
                         { "name": "SHA256SUMS.txt", "browser_download_url": "https://x/b.txt" } ] },
           { "tag_name": "v0.4.0", "name": "Rascunho", "draft": true, "prerelease": false, "assets": [] },
           { "tag_name": "v0.2.0", "name": "Viewer 0.2.0", "draft": false, "prerelease": false, "html_url": "https://x/2",
@@ -48,6 +49,9 @@ public sealed class ViewerUpdatesTests
         Assert.Equal(["v0.3.0-beta.1", "v0.2.0"], releases.Select(r => r.Tag));
         Assert.Equal("v0.3.0-beta.1", releases[0].Name);
         Assert.True(releases.All(r => r.CanDownload));
+        // O APK (celular) vem à parte: a 0.2.0 do exemplo não tem.
+        Assert.Equal("https://x/b.apk", releases[0].ApkUrl);
+        Assert.Null(releases[1].ApkUrl);
     }
 
     [Fact]
