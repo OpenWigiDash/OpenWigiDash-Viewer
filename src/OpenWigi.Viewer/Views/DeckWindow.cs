@@ -49,6 +49,7 @@ public sealed class DeckWindow : Window
     private const double EdgeSize = 10;
     private bool _closingByApp;
     private bool _started;
+    private readonly MenuItem _nameItem = new() { IsEnabled = false, FontWeight = FontWeight.SemiBold };
 
     /// <param name="editing">Abre já no modo de mover (deck novo, ainda sem lugar).</param>
     public DeckWindow(SavedDeck deck, DeckLink link, bool editing = false)
@@ -240,6 +241,13 @@ public sealed class DeckWindow : Window
         };
     }
 
+    /// <summary>O deck foi renomeado na lista: o título e o nome no alto do menu acompanham.</summary>
+    public void Rename(string name)
+    {
+        Title = $"{name} · OpenWigiDash Viewer";
+        _nameItem.Header = name;
+    }
+
     private ContextMenu BuildMenu(string name, out MenuItem[] layers)
     {
         // O "Concluir" do modo de mover fica no próprio cartão (o painel de dentro da moldura).
@@ -251,7 +259,8 @@ public sealed class DeckWindow : Window
         }
 
         var menu = new ContextMenu();
-        menu.Items.Add(new MenuItem { Header = name, IsEnabled = false, FontWeight = FontWeight.SemiBold });
+        _nameItem.Header = name;
+        menu.Items.Add(_nameItem);
         menu.Items.Add(new Separator());
         _move.Click += (_, _) =>
         {

@@ -8,14 +8,16 @@ using Avalonia.Threading;
 namespace OpenWigi.Viewer.Views;
 
 /// <summary>
-/// Windows: a faixa "versão nova" no alto da janela principal, como a do Manager. Procura ao abrir e uma vez por
-/// dia; "Atualizar" baixa o instalador, confere o SHA-256 e entrega ao <see cref="Installer"/>, que fecha o Viewer,
-/// instala e abre de novo.
+/// A faixa "versão nova" no alto da janela principal, como a do Manager. Procura ao abrir e de tempos em tempos.
+/// Windows: "Atualizar" baixa o instalador, confere o SHA-256 e entrega ao <see cref="Installer"/>, que fecha o
+/// Viewer, instala e abre de novo. Celular (<c>mobile</c>): o Android não deixa um app se atualizar sozinho fora da
+/// loja, então "Baixar APK" abre o download no navegador e a pessoa instala por cima.
 /// </summary>
 public sealed class UpdateBar : Border
 {
     private static readonly TimeSpan FirstCheck = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+    private static readonly TimeSpan MobileInterval = TimeSpan.FromHours(6);
 
     private readonly ReleaseVersion? _current = ReleaseVersion.Of(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(App).Assembly);
     private readonly HttpClient _http = ViewerUpdates.CreateHttpClient(TimeSpan.FromMinutes(5));
@@ -26,6 +28,7 @@ public sealed class UpdateBar : Border
     private ViewerRelease? _release;
     private string? _dismissed;
     private bool _busy;
+    private readonly bool _mobile;
 
     /// <summary>
     /// Quem instala: recebe o caminho do .msi já conferido e devolve true se o instalador começou (aí o Viewer fecha).
@@ -34,7 +37,10 @@ public sealed class UpdateBar : Border
     public static Func<string, bool>? Installer { get; set; }
 
     /// <summary>Se a faixa vai funcionar neste app (Windows instalado, não build de desenvolvimento).</summary>
-    public bool Enabled => Installer is not null && _current is not null;
+    public bool Enabled => (_mobile || Installer is not null) && _current is not null;
+
+    /// <summary>Celular: avisa e manda baixar o APK, sem instalar sozinho.</summary>
+    public bool Mobile => _mobile;
 
     /// <summary>Quem avisa fora da janela (o toast do Windows). Opcional: sem ele, só a faixa.</summary>
     public static IUpdateNotifier? Notifier { get; set; }
@@ -42,8 +48,9 @@ public sealed class UpdateBar : Border
     private static string NotifiedFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "OpenWigiDash", "Viewer", "notified-update.txt");
 
-    public UpdateBar()
+    public UpdateBar(bool mobile = false)
     {
+        _mobile = mobile;
         IsVisible = false;
         Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x4A, 0x5C));
         Padding = new Thickness(14, 10);
@@ -53,19 +60,35 @@ public sealed class UpdateBar : Border
             _dismissed = _release?.Tag;
             IsVisible = false;
         };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
-        Grid.SetColumn(_install, 1);
-        Grid.SetColumn(_later, 2);
-        grid.Children.Add(_text);
-        grid.Children.Add(_install);
-        grid.Children.Add(_later);
-        Child = grid;
+        if (mobile)
+        {
+            // Tela estreita: o texto em cima, os botões embaixo.
+            Child = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    _text,
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _install, _later } },
+                },
+            };
+        }
+        else
+        {
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
+            Grid.SetColumn(_install, 1);
+            Grid.SetColumn(_later, 2);
+            grid.Children.Add(_text);
+            grid.Children.Add(_install);
+            grid.Children.Add(_later);
+            Child = grid;
+        }
 
-        if (Installer is null || _current is null)
-            return; // Build de desenvolvimento (0.0.0) ou fora do Windows: não procura.
+        if (!Enabled)
+            return; // Build de desenvolvimento (0.0.0), ou Windows sem instalador: não procura.
         _timer.Tick += async (_, _) =>
         {
-            _timer.Interval = Interval;
+            _timer.Interval = mobile ? MobileInterval : Interval;
             await CheckAsync();
         };
         _timer.Start();
@@ -105,7 +128,7 @@ public sealed class UpdateBar : Border
         {
             var release = await new ViewerUpdates(_http).CheckAsync(_current, includePrerelease: App.Settings.Load(_current).BetaUpdates);
             LastChecked = DateTime.Now;
-            if (release is null || !release.CanDownload)
+            if (release is null || !(_mobile ? release.ApkUrl is not null : release.CanDownload))
             {
                 if (manual && !_busy)
                 {
@@ -119,8 +142,10 @@ public sealed class UpdateBar : Border
             else if (release.Tag == _dismissed)
                 return new UpdateCheck(UpdateCheckOutcome.Found, release, null);
             _release = release;
-            _text.Text = $"O OpenWigiDash Viewer {release.Version} está disponível (você tem o {_current}).";
-            _install.Content = "Atualizar";
+            _text.Text = _mobile
+                ? $"O OpenWigi Viewer {release.Version} saiu (você tem o {_current}). Baixe o APK e instale por cima: os decks ficam."
+                : $"O OpenWigiDash Viewer {release.Version} está disponível (você tem o {_current}).";
+            _install.Content = _mobile ? "Baixar APK" : "Atualizar";
             _install.IsEnabled = true;
             IsVisible = true;
             NotifyOnce(release);
@@ -160,6 +185,12 @@ public sealed class UpdateBar : Border
 
     private async Task InstallAsync()
     {
+        if (_mobile)
+        {
+            if (_release?.ApkUrl is { } apk && TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
+                await launcher.LaunchUriAsync(new Uri(apk));
+            return;
+        }
         if (_release is not { } release || Installer is not { } installer || _busy)
             return;
         _busy = true;

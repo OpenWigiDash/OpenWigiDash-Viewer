@@ -4,9 +4,12 @@ using System.Text.Json.Nodes;
 
 namespace OpenWigi.Viewer;
 
-/// <summary>Uma release do Viewer no GitHub: a versão, a página e os downloads do instalador e das somas.</summary>
+/// <summary>
+/// Uma release do Viewer no GitHub: a versão, a página e os downloads do instalador e das somas, e o APK do Android
+/// (que a pessoa baixa e instala à mão).
+/// </summary>
 public sealed record ViewerRelease(ReleaseVersion Version, string Tag, string Name, bool IsPrerelease, string PageUrl,
-    string? InstallerUrl, string? ChecksumsUrl)
+    string? InstallerUrl, string? ChecksumsUrl, string? ApkUrl = null)
 {
     /// <summary>Dá para baixar e conferir o instalador desta release.</summary>
     public bool CanDownload => InstallerUrl is not null && ChecksumsUrl is not null;
@@ -22,6 +25,7 @@ public sealed class ViewerUpdates(HttpClient http, string releasesUrl = ViewerUp
     public const string ReleasesUrl = $"https://api.github.com/repos/{Repository}/releases?per_page=20";
     public const string InstallerAssetName = "OpenWigiDashViewer.msi";
     public const string ChecksumsAssetName = "SHA256SUMS.txt";
+    public const string ApkAssetName = "OpenWigiDashViewer.apk";
 
     /// <summary>Um HttpClient com o User-Agent que a API do GitHub exige.</summary>
     public static HttpClient CreateHttpClient(TimeSpan timeout)
@@ -62,7 +66,7 @@ public sealed class ViewerUpdates(HttpClient http, string releasesUrl = ViewerUp
             var name = Text(node, "name");
             releases.Add(new ViewerRelease(version, tag, string.IsNullOrWhiteSpace(name) ? tag : name,
                 Bool(node, "prerelease") || version.IsPrerelease, Text(node, "html_url"),
-                Asset(InstallerAssetName), Asset(ChecksumsAssetName)));
+                Asset(InstallerAssetName), Asset(ChecksumsAssetName), Asset(ApkAssetName)));
         }
         return releases;
     }

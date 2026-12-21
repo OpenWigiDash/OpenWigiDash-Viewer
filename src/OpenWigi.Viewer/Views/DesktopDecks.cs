@@ -155,9 +155,14 @@ public static class DesktopDecks
     // Deck removido da lista: a janela dele fecha.
     private static void CloseRemoved()
     {
-        var ids = App.Decks.Load().Select(d => d.Id).ToHashSet();
-        foreach (var window in Open.Values.Where(w => !ids.Contains(w.DeckId)).ToList())
+        var decks = App.Decks.Load().ToDictionary(d => d.Id);
+        foreach (var window in Open.Values.ToList())
         {
+            if (decks.TryGetValue(window.DeckId, out var deck))
+            {
+                window.Rename(deck.Name);
+                continue;
+            }
             Open.Remove(window.DeckId);
             window.CloseFromApp();
         }

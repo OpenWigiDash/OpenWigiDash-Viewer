@@ -6,8 +6,9 @@ using Avalonia.Media;
 namespace OpenWigi.Viewer.Views;
 
 /// <summary>
-/// Celular: as mesmas páginas do Windows (Decks, Ajustes, Sobre), com as abas embaixo no lugar do menu lateral. O deck
-/// aberto ocupa a tela toda (um por vez); para voltar: o voltar do Android, ou um toque na faixa do alto da tela.
+/// Celular: as mesmas páginas do Windows (Decks, Ajustes, Sobre), com as abas embaixo no lugar do menu lateral e a
+/// faixa de versão nova no alto. O deck aberto ocupa a tela toda, sem as barras do sistema (um por vez); para voltar:
+/// o voltar do Android, ou um toque na faixa do alto da tela.
 /// </summary>
 public sealed class MobileShell : UserControl
 {
@@ -26,10 +27,13 @@ public sealed class MobileShell : UserControl
             Background = ViewerTheme.Nav,
         };
         AddTab(bar, 0, "▦", "Decks", _home);
-        AddTab(bar, 1, "⚙", "Ajustes", new SettingsView(null, current));
+        var update = new UpdateBar(mobile: true);
+        AddTab(bar, 1, "⚙", "Ajustes", new SettingsView(update, current));
         AddTab(bar, 2, "ⓘ", "Sobre", new AboutView(current, desktop: false));
         DockPanel.SetDock(bar, Dock.Bottom);
         _tabsShell.Children.Add(bar);
+        DockPanel.SetDock(update, Dock.Top);
+        _tabsShell.Children.Add(update);
         _tabsShell.Children.Add(_page);
         ShowTab(_home);
 
@@ -39,6 +43,7 @@ public sealed class MobileShell : UserControl
                 return;
             Content = _deck;
             Background = Brushes.Black;
+            SetDeckMode(true);
             await _deck.ShowAsync(link);
         };
         _deck.BackRequested += async () => await BackAsync();
@@ -76,6 +81,8 @@ public sealed class MobileShell : UserControl
     private void ShowTab(Control page)
     {
         _page.Content = page;
+        if (page is SettingsView settings)
+            settings.Refresh();
         foreach (var (button, target) in _tabs)
         {
             var on = target == page;
@@ -96,6 +103,7 @@ public sealed class MobileShell : UserControl
             insets.DisplayEdgeToEdgePreference = true;
             Padding = insets.SafeAreaPadding;
             insets.SafeAreaChanged += (_, args) => Padding = args.SafeAreaPadding;
+            SetDeckMode(Content == _deck);
         }
         top.BackRequested += async (_, args) =>
             {
@@ -117,5 +125,15 @@ public sealed class MobileShell : UserControl
         await _deck.StopAsync();
         Content = _tabsShell;
         Background = ViewerTheme.Window;
+        SetDeckMode(false);
+    }
+
+    // Tela cheia (sem barra de status e de navegação; um gesto da borda mostra por um instante) só com o deck aberto.
+    // Nas abas, as barras ficam à vista com ícones claros, e o conteúdo fica abaixo delas pela área segura.
+    private void SetDeckMode(bool deck)
+    {
+        if (TopLevel.GetTopLevel(this)?.InsetsManager is not { } insets)
+            return;
+        insets.IsSystemBarVisible = !deck;
     }
 }
