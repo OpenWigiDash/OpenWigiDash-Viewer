@@ -92,6 +92,8 @@ public sealed class DeckView : Grid
         var client = new DeckClient(link, w, h);
         client.StateChanged += () => Dispatcher.UIThread.Post(UpdateCard);
         client.FrameChanged += OnFrame;
+        // O PC ganhou outro IP e foi achado de novo: o deck guardado passa a usar o endereço novo.
+        client.LinkChanged += (old, moved) => App.Decks.ReplaceLink(old.ToString(), moved.ToString());
         _client = client;
         UpdateCard();
         client.Start();
