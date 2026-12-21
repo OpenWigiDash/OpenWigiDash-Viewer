@@ -31,7 +31,8 @@ public sealed class DeckClient : IAsyncDisposable
 {
     public const int ReplacedStatus = 4000;
 
-    private readonly DeckLink _link;
+    private DeckLink _link;
+    private DateTime _lastRelocate = DateTime.MinValue;
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _send = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
@@ -52,6 +53,15 @@ public sealed class DeckClient : IAsyncDisposable
     }
 
     public DeckLink Link => _link;
+
+    /// <summary>
+    /// O PC mudou de endereço na rede (o roteador deu outro IP) e o Viewer o achou de novo pela busca: o link novo, para
+    /// guardar no lugar do antigo. Vem de outra thread.
+    /// </summary>
+    public event Action<DeckLink, DeckLink>? LinkChanged;
+
+    // Quanto esperar entre duas buscas pelo PC em outro endereço, enquanto ele não responde.
+    private static readonly TimeSpan RelocateEvery = TimeSpan.FromSeconds(30);
     public DeckState State { get; private set; } = DeckState.Connecting;
 
     /// <summary>O que dizer na tela enquanto não há imagem.</summary>
@@ -205,6 +215,20 @@ public sealed class DeckClient : IAsyncDisposable
                 continue;
 
             _tries++;
+            // Não respondeu no endereço guardado: talvez o PC tenha ganho outro IP. Procura na rede quem tem este link.
+            if (refused is null && _tries >= 2 && DateTime.UtcNow - _lastRelocate >= RelocateEvery)
+            {
+                _lastRelocate = DateTime.UtcNow;
+                Set(DeckState.Retrying, "Procurando o PC na rede…");
+                if (await RelocateAsync(cancellationToken) is { } moved)
+                {
+                    var old = _link;
+                    _link = moved;
+                    _tries = 0;
+                    LinkChanged?.Invoke(old, moved);
+                    continue;
+                }
+            }
             var delay = RetryDelay(_tries) * (refused is null ? 1 : 3);
             Set(DeckState.Retrying, refused is not null
                 ? $"O PC recusou a conexão: {refused}"
@@ -215,6 +239,31 @@ public sealed class DeckClient : IAsyncDisposable
                 break;
         }
         Set(DeckState.Stopped, "Parado.");
+    }
+
+    /// <summary>
+    /// Acha o PC deste link em outro endereço: pergunta na rede quem tem OpenWigiDash (<see cref="PairingCode.DiscoverAsync"/>)
+    /// e confere o código em cada um (<c>/check</c>). O link é a chave do aparelho, não o IP; só o PC que pareou
+    /// responde 200 a ele. null = não achou.
+    /// </summary>
+    internal async Task<DeckLink?> RelocateAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            foreach (var pc in await PairingCode.DiscoverAsync(TimeSpan.FromSeconds(1.5), cancellationToken))
+            {
+                var candidate = _link with { Scheme = "http", Authority = $"{pc.Address}:{pc.Port}" };
+                if (candidate.Authority == _link.Authority)
+                    continue;
+                var (_, error) = await CheckAsync(candidate, cancellationToken);
+                if (error is null)
+                    return candidate;
+            }
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or OperationCanceledException)
+        {
+        }
+        return null;
     }
 
     // false = parou de vez.

@@ -99,6 +99,27 @@ public sealed class DeckStore(string path)
     }
 
     /// <summary>Muda um deck salvo; não faz nada se ele foi removido.</summary>
+    /// <summary>O PC mudou de endereço: troca o link antigo pelo novo em todo deck que usava o antigo.</summary>
+    public void ReplaceLink(string oldLink, string newLink)
+    {
+        lock (_gate)
+        {
+            var decks = Load().ToList();
+            var changed = false;
+            for (var i = 0; i < decks.Count; i++)
+            {
+                if (decks[i].Link != oldLink && DeckLink.Parse(decks[i].Link)?.ToString() != oldLink)
+                    continue;
+                decks[i] = decks[i] with { Link = newLink };
+                changed = true;
+            }
+            if (!changed)
+                return;
+            Write(decks);
+        }
+        Changed?.Invoke();
+    }
+
     public SavedDeck? Update(Guid id, Func<SavedDeck, SavedDeck> change)
     {
         SavedDeck? updated;

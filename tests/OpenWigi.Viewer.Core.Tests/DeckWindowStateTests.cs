@@ -33,6 +33,19 @@ public sealed class DeckWindowStateTests : IDisposable
     }
 
     [Fact]
+    public void Troca_o_endereco_do_PC_nos_decks_dele()
+    {
+        var store = Store;
+        store.Save(new SavedDeck(Guid.NewGuid(), "A", "http://10.0.0.2:47800/?t=abc", "PC"));
+        store.Save(new SavedDeck(Guid.NewGuid(), "B", "http://10.0.0.9:47800/?t=xyz", "Outro"));
+        store.ReplaceLink("http://10.0.0.2:47800/?t=abc", "http://10.0.0.7:47800/?t=abc");
+
+        var decks = Store.Load();
+        Assert.Equal("http://10.0.0.7:47800/?t=abc", decks.Single(d => d.Name == "A").Link);
+        Assert.Equal("http://10.0.0.9:47800/?t=xyz", decks.Single(d => d.Name == "B").Link);
+    }
+
+    [Fact]
     public void Guarda_a_janela_do_deck()
     {
         var store = Store;

@@ -53,4 +53,43 @@ public sealed class PairingCodeTests
         await answering;
         Assert.Contains(found, pc => pc.Name == "PC-TESTE" && pc.Port == 47801);
     }
+
+    [Fact]
+    public async Task Acha_o_PC_que_mudou_de_endereco_pelo_link()
+    {
+        UdpClient server;
+        try
+        {
+            server = new UdpClient(new IPEndPoint(IPAddress.Loopback, PairingCode.DiscoveryPort));
+        }
+        catch (SocketException)
+        {
+            return; // A porta já está em uso nesta máquina.
+        }
+        using var _ = server;
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        using var http = new HttpListener();
+        http.Prefixes.Add($"http://127.0.0.1:{port}/");
+        http.Start();
+        var pc = Task.Run(async () =>
+        {
+            var question = await server.ReceiveAsync();
+            await server.SendAsync(Encoding.UTF8.GetBytes($"OWD1|PC-NOVO|{port}"), question.RemoteEndPoint);
+            var context = await http.GetContextAsync();
+            var ok = context.Request.Url!.AbsolutePath == "/check" && context.Request.QueryString["t"] == "abc";
+            context.Response.StatusCode = ok ? 200 : 403;
+            var body = Encoding.UTF8.GetBytes("PC-NOVO");
+            await context.Response.OutputStream.WriteAsync(body);
+            context.Response.Close();
+        });
+
+        // O endereço guardado não responde mais (o roteador deu outro IP ao PC).
+        await using var client = new DeckClient(new DeckLink("http", "127.0.0.2:9", "abc"), 800, 480);
+        var moved = await client.RelocateAsync(CancellationToken.None);
+        await pc;
+        Assert.Equal($"http://127.0.0.1:{port}/?t=abc", moved?.ToString());
+    }
 }
